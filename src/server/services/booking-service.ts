@@ -1,0 +1,265 @@
+import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
+import { BookingConflictError, DomainError } from "@/src/server/errors";
+import { DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
+
+export type CreateBookingInput = {
+  requestId: string;
+  patientId: string;
+  doctorId: string;
+  departmentId: string;
+  startsAt: Date;
+  estimatedMinutes?: number;
+  visitType: VisitType;
+  reason?: string;
+  priority?: AppointmentPriority;
+  actorUserId?: string;
+};
+
+const HOLD_TTL_MS = Number(process.env.HOLD_TTL_SECONDS ?? 600) * 1000;
+
+export class BookingService {
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly clock: () => Date = () => new Date(),
+    private readonly estimator = new DurationEstimator(),
+  ) {}
+
+  async create(input: CreateBookingInput) {
+    if (input.startsAt <= this.clock()) throw new DomainError("Appointment time must be in the future");
+    try {
+      return await this.db.$transaction(
+        async (tx) => {
+          const replay = await tx.appointment.findUnique({ where: { requestId: input.requestId } });
+          if (replay) return replay;
+
+          await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${input.doctorId}::uuid FOR UPDATE`;
+          const doctor = await tx.doctor.findFirst({
+            where: {
+              id: input.doctorId,
+              active: true,
+              clinicalStatus: { in: ["AVAILABLE", "BUSY"] },
+              departments: { some: { departmentId: input.departmentId } },
+            },
+            include: { user: true },
+          });
+          if (!doctor) throw new DomainError("Doctor is not available for this department");
+
+          const patient = await tx.patient.findUniqueOrThrow({ where: { id: input.patientId } });
+          const age = patient.dateOfBirth
+            ? Math.floor((this.clock().getTime() - patient.dateOfBirth.getTime()) / (365.25 * 24 * 3600_000))
+            : null;
+          const estimatedMinutes =
+            input.estimatedMinutes ??
+            this.estimator.estimate({
+              visitType: input.visitType,
+              priority: input.priority ?? "ROUTINE",
+              defaultDurationMinutes: doctor.defaultDurationMinutes,
+              patientAgeYears: age,
+            });
+          if (estimatedMinutes < 5 || estimatedMinutes > 240) throw new DomainError("Invalid duration");
+          const endsAt = new Date(input.startsAt.getTime() + estimatedMinutes * 60_000);
+
+          const blocked = await tx.scheduleBlock.findFirst({
+            where: { doctorId: input.doctorId, startsAt: { lt: endsAt }, endsAt: { gt: input.startsAt } },
+            select: { id: true },
+          });
+          if (blocked) throw new BookingConflictError("Selected time is blocked");
+
+          const fee = await tx.consultationFee.findFirst({
+            where: {
+              doctorId: input.doctorId,
+              departmentId: input.departmentId,
+              visitType: input.visitType,
+              effectiveFrom: { lte: this.clock() },
+              OR: [{ effectiveTo: null }, { effectiveTo: { gte: this.clock() } }],
+            },
+            orderBy: { effectiveFrom: "desc" },
+          });
+
+          const holdExpiresAt = new Date(this.clock().getTime() + HOLD_TTL_MS);
+          const appointment = await tx.appointment.create({
+            data: {
+              publicReference: `APT-${input.requestId.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
+              requestId: input.requestId,
+              patientId: input.patientId,
+              doctorId: input.doctorId,
+              departmentId: input.departmentId,
+              startsAt: input.startsAt,
+              endsAt,
+              estimatedMinutes,
+              holdExpiresAt,
+              etaStartsAt: input.startsAt,
+              visitType: input.visitType,
+              priority: input.priority ?? "ROUTINE",
+              reason: input.reason,
+              consultationFeeMinor: fee?.amountMinor ?? 0,
+              feeCurrency: fee?.currency ?? "NPR",
+              status: "HELD",
+              statusHistory: { create: { toStatus: "HELD", reason: "Slot held", actorType: "SYSTEM" } },
+              predictions: {
+                create: {
+                  doctorId: doctor.id,
+                  modelVersion: "heuristic-v1",
+                  featureSchemaVersion: "features-v1",
+                  predictedMinutes: estimatedMinutes,
+                  confidence: "0.7000",
+                  features: { visitType: input.visitType, age, doctorId: doctor.id },
+                },
+              },
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              action: "appointment.hold",
+              entityType: "appointment",
+              entityId: appointment.id,
+              actorUserId: input.actorUserId,
+              requestId: input.requestId,
+              after: { status: appointment.status, startsAt: appointment.startsAt.toISOString() },
+            },
+          });
+          return appointment;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error: unknown) {
+      const prismaError = error as { code?: string; meta?: { code?: string } };
+      if (prismaError?.code === "P2004" || prismaError?.meta?.code === "23P01") {
+        throw new BookingConflictError("Selected time was just taken");
+      }
+      throw error;
+    }
+  }
+
+  async expireHolds() {
+    const now = this.clock();
+    const held = await this.db.appointment.findMany({
+      where: { status: "HELD", holdExpiresAt: { lt: now } },
+      select: { id: true, status: true },
+    });
+    for (const row of held) {
+      await this.db.$transaction(async (tx) => {
+        await tx.appointment.update({
+          where: { id: row.id },
+          data: { status: AppointmentStatus.EXPIRED, version: { increment: 1 } },
+        });
+        await tx.appointmentStatusHistory.create({
+          data: { appointmentId: row.id, fromStatus: "HELD", toStatus: "EXPIRED", actorType: "SYSTEM", reason: "Hold timeout" },
+        });
+      });
+    }
+    return held.length;
+  }
+
+  async markPendingPayment(appointmentId: string, paymentId: string) {
+    return this.db.$transaction(async (tx) => {
+      const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+      if (appointment.status === "PENDING_PAYMENT") return appointment;
+      if (appointment.status !== "HELD") throw new DomainError("Appointment is not in a payable hold");
+      if (appointment.holdExpiresAt && appointment.holdExpiresAt < this.clock()) {
+        throw new DomainError("Hold expired", 409, "HOLD_EXPIRED");
+      }
+      const updated = await tx.appointment.update({
+        where: { id: appointmentId },
+        data: { status: AppointmentStatus.PENDING_PAYMENT, version: { increment: 1 } },
+      });
+      await tx.appointmentStatusHistory.create({
+        data: {
+          appointmentId,
+          fromStatus: "HELD",
+          toStatus: "PENDING_PAYMENT",
+          actorType: "SYSTEM",
+          reason: `checkout:${paymentId}`,
+        },
+      });
+      return updated;
+    });
+  }
+
+  async confirmPaidAppointment(paymentId: string, actorUserId?: string) {
+    return this.db.$transaction(async (tx) => {
+      const existing = await tx.payment.findUniqueOrThrow({
+        where: { id: paymentId },
+        include: { appointment: { include: { patient: true } } },
+      });
+      if (existing.status === "PAID") return existing.appointment;
+      if (existing.status !== "PENDING" && existing.status !== "AUTHORIZED") {
+        throw new DomainError("Payment cannot be settled from its current state");
+      }
+      const payment = await tx.payment.update({
+        where: { id: paymentId },
+        data: { status: "PAID", paidAt: this.clock() },
+        include: { appointment: { include: { patient: true } } },
+      });
+      const appointment = await tx.appointment.update({
+        where: { id: payment.appointmentId },
+        data: { status: AppointmentStatus.CONFIRMED, holdExpiresAt: null, version: { increment: 1 } },
+      });
+      await tx.appointmentStatusHistory.create({
+        data: {
+          appointmentId: appointment.id,
+          fromStatus: "PENDING_PAYMENT",
+          toStatus: "CONFIRMED",
+          actorUserId,
+          actorType: actorUserId ? "USER" : "SYSTEM",
+        },
+      });
+      const queueDate = new Date(appointment.startsAt.toISOString().slice(0, 10));
+      await tx.queueEntry.upsert({
+        where: { appointmentId: appointment.id },
+        update: { priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()) },
+        create: {
+          appointmentId: appointment.id,
+          queueDate,
+          priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()),
+        },
+      });
+      if (payment.appointment.patient.userId) {
+        await tx.notification.create({
+          data: {
+            userId: payment.appointment.patient.userId,
+            channel: "IN_APP",
+            templateKey: "appointment-confirmed",
+            payload: { appointmentId: appointment.id, startsAt: appointment.startsAt.toISOString() },
+            outbox: { create: { topic: "notification.send", payload: { appointmentId: appointment.id } } },
+          },
+        });
+      }
+      return appointment;
+    });
+  }
+
+  async cancel(appointmentId: string, actorUserId?: string, reason = "Cancelled by patient") {
+    return this.db.$transaction(async (tx) => {
+      const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+      if (["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(appointment.status)) {
+        throw new DomainError("Appointment cannot be cancelled");
+      }
+      const updated = await tx.appointment.update({
+        where: { id: appointmentId },
+        data: { status: AppointmentStatus.CANCELLED, version: { increment: 1 } },
+      });
+      await tx.appointmentStatusHistory.create({
+        data: {
+          appointmentId,
+          fromStatus: appointment.status,
+          toStatus: "CANCELLED",
+          reason,
+          actorUserId,
+          actorType: actorUserId ? "USER" : "SYSTEM",
+        },
+      });
+      return updated;
+    });
+  }
+
+  async confirmAttendance(appointmentId: string, attending: boolean, actorUserId?: string) {
+    const appointment = await this.db.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    if (appointment.status !== "CONFIRMED") throw new DomainError("Attendance can only be confirmed for CONFIRMED visits");
+    if (!attending) return this.cancel(appointmentId, actorUserId, "Patient declined reminder");
+    return this.db.appointment.update({
+      where: { id: appointmentId },
+      data: { attendanceConfirmedAt: this.clock(), version: { increment: 1 } },
+    });
+  }
+}

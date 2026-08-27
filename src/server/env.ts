@@ -1,0 +1,25 @@
+import { z } from "zod";
+
+const schema = z.object({
+  DATABASE_URL: z.string().min(1),
+  DIRECT_URL: z.string().min(1).optional(),
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  HOLD_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+  REMINDER_LEAD_MINUTES: z.coerce.number().int().positive().default(60),
+  DEFAULT_TIMEZONE: z.string().default("Asia/Kathmandu"),
+});
+
+export type AppEnv = z.infer<typeof schema>;
+
+export function getEnv(): AppEnv {
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    throw new Error(`Invalid environment: ${parsed.error.flatten().fieldErrors.DATABASE_URL ?? "check .env"}`);
+  }
+  return parsed.data;
+}
