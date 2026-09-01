@@ -14,7 +14,35 @@ export type CreateAppointmentPayload = z.infer<typeof createAppointmentSchema>;
 
 export const checkoutSchema = z.object({
   appointmentId: z.string().uuid(),
-  provider: z.enum(["STRIPE", "ESEWA"]).default("STRIPE"),
+  provider: z.enum(["STRIPE", "ESEWA", "CASH"]).default("STRIPE"),
+});
+
+export const walkInSchema = z.object({
+  doctorId: z.string().uuid(),
+  departmentId: z.string().uuid(),
+  givenName: z.string().trim().min(1).max(100),
+  familyName: z.string().trim().min(1).max(100),
+  phoneE164: z.string().max(20).optional(),
+  startsAt: z.iso.datetime().transform((value) => new Date(value)),
+  visitType: z.enum(["WALK_IN", "NEW", "FOLLOW_UP"]).default("WALK_IN"),
+});
+
+export const consultSchema = z.object({
+  action: z.enum(["START", "COMPLETE", "NOTE"]),
+  note: z.string().trim().max(8000).optional(),
+});
+
+export const patientProfileSchema = z.object({
+  givenName: z.string().trim().min(1).max(100).optional(),
+  familyName: z.string().trim().min(1).max(100).optional(),
+  phoneE164: z.string().max(20).optional(),
+  dateOfBirth: z.string().date().optional(),
+  gender: z.enum(["FEMALE", "MALE", "OTHER", "UNDISCLOSED"]).optional(),
+  bloodGroup: z.string().max(8).optional(),
+});
+
+export const cashConfirmSchema = z.object({
+  appointmentId: z.string().uuid(),
 });
 
 export const transferDecisionSchema = z.object({

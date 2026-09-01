@@ -12,7 +12,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:integrity": "tsx prisma/apply-integrity.ts",
+    "db:supabase": "tsx prisma/apply-supabase.ts",
     "db:seed": "tsx prisma/seed.ts",
+    "test:api": "tsx scripts/api-smoke.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

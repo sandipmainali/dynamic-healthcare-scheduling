@@ -292,6 +292,7 @@ model Appointment {
   delayMinutes           Int                        @default(0) @map("delay_minutes")
   etaStartsAt            DateTime?                  @map("eta_starts_at") @db.Timestamptz(6)
   reason                 String?                    @db.VarChar(1000)
+  consultationNote       String?                    @map("consultation_note") @db.Text
   intakeAnswers          Json?                      @map("intake_answers")
   checkedInAt            DateTime?                  @map("checked_in_at") @db.Timestamptz(6)
   consultationFeeMinor   Int                        @default(0) @map("consultation_fee_minor")

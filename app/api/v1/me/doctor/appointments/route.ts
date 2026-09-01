@@ -10,8 +10,8 @@ export async function GET() {
     const appointments = await prisma.appointment.findMany({
       where: {
         doctorId: doctor.doctorId,
-        status: { in: ["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION", "PENDING_PAYMENT"] },
-        startsAt: { gte: new Date(Date.now() - 12 * 3600_000) },
+        status: { in: ["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION", "PENDING_PAYMENT", "HELD"] },
+        startsAt: { gte: new Date(Date.now() - 36 * 3600_000) },
       },
       include: { patient: true, department: true, queueEntry: true },
       orderBy: { startsAt: "asc" },

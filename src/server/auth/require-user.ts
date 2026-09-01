@@ -47,6 +47,14 @@ export async function requireUserContext() {
   return loadSessionUser();
 }
 
+export async function tryUserContext() {
+  try {
+    return await loadSessionUser();
+  } catch {
+    return null;
+  }
+}
+
 export async function requirePatientContext() {
   const ctx = await loadSessionUser();
   if (!ctx.user.patient || !ctx.roleCodes.includes("PATIENT")) {

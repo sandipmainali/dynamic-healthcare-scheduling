@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
 import { BookingService } from "@/src/server/services/booking-service";
@@ -10,13 +10,119 @@ export class PaymentService {
     private readonly booking = new BookingService(db),
   ) {}
 
+  private stripeConfigured() {
+    const key = process.env.STRIPE_SECRET_KEY;
+    return Boolean(key && !key.includes("replace"));
+  }
+
   private stripe() {
     const key = process.env.STRIPE_SECRET_KEY;
-    if (!key) throw new DomainError("Stripe is not configured", 503, "PAYMENTS_DISABLED");
+    if (!key || key.includes("replace")) throw new DomainError("Stripe is not configured", 503, "PAYMENTS_DISABLED");
     return new Stripe(key);
   }
 
+  async createCheckout(appointmentId: string, patientUserId: string, provider: "STRIPE" | "ESEWA" | "CASH") {
+    if (provider === "ESEWA") return this.createEsewaCheckout(appointmentId, patientUserId);
+    if (provider === "CASH") return this.createCashHold(appointmentId, patientUserId);
+    return this.createStripeCheckout(appointmentId, patientUserId);
+  }
+
+  async createCashHold(appointmentId: string, patientUserId: string) {
+    const appointment = await this.db.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
+      throw new DomainError("Appointment is not awaiting payment");
+    }
+    const payment = await this.db.payment.create({
+      data: {
+        appointmentId: appointment.id,
+        provider: "CASH",
+        providerReference: `cash-desk-${appointment.id}-${Date.now()}`,
+        status: "PENDING",
+        amountMinor: appointment.consultationFeeMinor,
+        currency: appointment.feeCurrency,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    await this.booking.markPendingPayment(appointment.id, payment.id);
+    return {
+      checkoutUrl: null,
+      paymentId: payment.id,
+      sessionId: null,
+      provider: "CASH" as const,
+      appointmentStatus: "PENDING_PAYMENT",
+      instructions: "Pay at the reception desk. Staff will confirm cash collection.",
+    };
+  }
+
+  async createEsewaCheckout(appointmentId: string, patientUserId: string) {
+    const merchant = process.env.ESEWA_MERCHANT_CODE;
+    const secret = process.env.ESEWA_SECRET;
+    if (!merchant || !secret || merchant.includes("replace")) {
+      throw new DomainError("eSewa is not configured", 503, "PAYMENTS_DISABLED");
+    }
+    const appointment = await this.db.appointment.findUniqueOrThrow({
+      where: { id: appointmentId },
+      include: { department: true },
+    });
+    if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
+      throw new DomainError("Appointment is not awaiting payment");
+    }
+    const amount = (appointment.consultationFeeMinor / 100).toFixed(2);
+    const transactionUuid = randomUUID();
+    const signedFields = "total_amount,transaction_uuid,product_code";
+    const message = `total_amount=${amount},transaction_uuid=${transactionUuid},product_code=${merchant}`;
+    const signature = createHmac("sha256", secret).update(message).digest("base64");
+    const payment = await this.db.payment.create({
+      data: {
+        appointmentId: appointment.id,
+        provider: "ESEWA",
+        providerReference: transactionUuid,
+        status: "PENDING",
+        amountMinor: appointment.consultationFeeMinor,
+        currency: appointment.feeCurrency,
+        idempotencyKey: randomUUID(),
+        providerPayload: { merchant, signedFields, patientUserId },
+      },
+    });
+    await this.booking.markPendingPayment(appointment.id, payment.id);
+    const successUrl = `${process.env.NEXT_PUBLIC_APP_URL}/appointments/${appointment.id}?paid=1`;
+    const failureUrl = `${process.env.NEXT_PUBLIC_APP_URL}/appointments/${appointment.id}?paid=0`;
+    return {
+      checkoutUrl: "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
+      paymentId: payment.id,
+      sessionId: transactionUuid,
+      provider: "ESEWA" as const,
+      form: {
+        amount,
+        tax_amount: "0",
+        total_amount: amount,
+        transaction_uuid: transactionUuid,
+        product_code: merchant,
+        product_service_charge: "0",
+        product_delivery_charge: "0",
+        success_url: successUrl,
+        failure_url: failureUrl,
+        signed_field_names: signedFields,
+        signature,
+      },
+    };
+  }
+
+  async handleEsewaWebhook(payload: { transaction_uuid?: string; status?: string; signature?: string }) {
+    if (!payload.transaction_uuid) throw new DomainError("transaction_uuid is required", 400);
+    if (payload.status && payload.status !== "COMPLETE") {
+      return { ignored: true, status: payload.status };
+    }
+    const payment = await this.db.payment.findUnique({ where: { providerReference: payload.transaction_uuid } });
+    if (!payment) throw new DomainError("Payment row missing for eSewa transaction", 404);
+    const appointment = await this.booking.confirmPaidAppointment(payment.id);
+    return { appointmentId: appointment.id, status: appointment.status };
+  }
+
   async createStripeCheckout(appointmentId: string, patientUserId: string) {
+    if (!this.stripeConfigured()) {
+      throw new DomainError("Stripe is not configured", 503, "PAYMENTS_DISABLED");
+    }
     const appointment = await this.db.appointment.findUniqueOrThrow({
       where: { id: appointmentId },
       include: { doctor: { include: { user: true } }, department: true },

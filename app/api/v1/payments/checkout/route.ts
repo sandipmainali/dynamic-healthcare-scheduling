@@ -15,8 +15,11 @@ export async function POST(request: Request) {
     const patient = await requirePatientContext();
     const appointment = await prisma.appointment.findUnique({ where: { id: parsed.data.appointmentId } });
     if (!appointment || appointment.patientId !== patient.patientId) throw new DomainError("Appointment not found", 404);
-    if (parsed.data.provider !== "STRIPE") throw new DomainError("Only Stripe checkout is enabled in this API version");
-    const result = await new PaymentService(prisma).createStripeCheckout(appointment.id, patient.user.id);
+    const result = await new PaymentService(prisma).createCheckout(
+      appointment.id,
+      patient.user.id,
+      parsed.data.provider,
+    );
     return jsonOk(result);
   } catch (error) {
     return jsonError(error);
