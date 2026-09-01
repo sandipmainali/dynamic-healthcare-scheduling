@@ -3,12 +3,21 @@ import { createClient } from "@supabase/supabase-js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 
+// const adapter = new PrismaPg({
+//   connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL!,
+//   ssl: {
+//     rejectUnauthorized: false,
+//   },
+// });
+
 const adapter = new PrismaPg({
-  connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL!,
+  connectionString: process.env.DIRECT_URL!,
 });
 
-const db = new PrismaClient({ adapter });
 
+const db = new PrismaClient({
+  adapter,
+});
 export const ids = {
   patient: "33333333-3333-4333-8333-333333333333",
   doctor: "44444444-4444-4444-8444-444444444444",
