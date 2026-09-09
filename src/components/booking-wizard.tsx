@@ -57,7 +57,13 @@ export function BookingWizard() {
         const row = await api<{ slots: Array<Slot & { startsAt: string }> }>(
           `/api/v1/doctors/${doctorId}/availability?date=${date}&visitType=${visitType}`,
         );
-        setSlots(row.slots.map((slot) => ({ ...slot, doctorId, doctorName: doctors.find((d) => d.id === doctorId)?.name })));
+        setSlots(
+          row.slots.map((slot) => ({
+            ...slot,
+            doctorId,
+            doctorName: doctors.find((d) => d.id === doctorId)?.name ?? null,
+          })),
+        );
       } else {
         const row = await api<{ recommendations: Slot[] }>(`/api/v1/recommendations?${query}`);
         setSlots(row.recommendations);
@@ -109,10 +115,10 @@ export function BookingWizard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 rounded-2xl border border-[var(--line)] bg-white p-6 md:grid-cols-2">
+      <div className="grid gap-4 rounded-2xl border border-(--line) bg-white p-6 md:grid-cols-2">
         <label className="text-sm">
           Department
-          <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2">
+          <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2">
             {departments.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
@@ -122,7 +128,7 @@ export function BookingWizard() {
         </label>
         <label className="text-sm">
           Doctor (optional)
-          <select value={doctorId} onChange={(event) => setDoctorId(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2">
+          <select value={doctorId} onChange={(event) => setDoctorId(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2">
             <option value="">Engine recommends</option>
             {doctors.map((row) => (
               <option key={row.id} value={row.id}>
@@ -133,11 +139,11 @@ export function BookingWizard() {
         </label>
         <label className="text-sm">
           Date
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" />
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
         </label>
         <label className="text-sm">
           Visit type
-          <select value={visitType} onChange={(event) => setVisitType(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2">
+          <select value={visitType} onChange={(event) => setVisitType(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2">
             <option value="NEW">New</option>
             <option value="FOLLOW_UP">Follow-up</option>
             <option value="TELEHEALTH">Telehealth</option>
@@ -146,7 +152,7 @@ export function BookingWizard() {
         </label>
         <label className="text-sm md:col-span-2">
           Reason
-          <input value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" />
+          <input value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
         </label>
         <button type="button" onClick={() => void loadSlots()} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
           Show recommended times
@@ -159,7 +165,7 @@ export function BookingWizard() {
             <button
               type="button"
               onClick={() => setSelected(slot)}
-              className={`w-full rounded-xl border p-4 text-left ${selected?.startsAt === slot.startsAt && selected.doctorId === slot.doctorId ? "border-teal-700 bg-teal-50" : "border-[var(--line)] bg-white"}`}
+              className={`w-full rounded-xl border p-4 text-left ${selected?.startsAt === slot.startsAt && selected.doctorId === slot.doctorId ? "border-teal-700 bg-teal-50" : "border-(--line) bg-white"}`}
             >
               <div className="font-medium">{formatWhen(slot.startsAt)}</div>
               <div className="text-sm text-slate-600">

@@ -58,7 +58,7 @@ export function DoctorBoard({
             key={status}
             type="button"
             onClick={() => void setStatus(status)}
-            className={`rounded-lg px-3 py-2 text-sm ${clinicalStatus === status ? "bg-teal-800 text-white" : "border border-[var(--line)] bg-white"}`}
+            className={`rounded-lg px-3 py-2 text-sm ${clinicalStatus === status ? "bg-teal-800 text-white" : "border border-(--line) bg-white"}`}
           >
             {status}
           </button>
@@ -67,11 +67,11 @@ export function DoctorBoard({
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}
       <label className="block text-sm">
         Consultation note
-        <textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" rows={3} />
+        <textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" rows={3} />
       </label>
       <ul className="space-y-3">
         {appointments.map((row) => (
-          <li key={row.id} className="rounded-2xl border border-[var(--line)] bg-white p-5">
+          <li key={row.id} className="rounded-2xl border border-(--line) bg-white p-5">
             <div className="font-medium">{row.patientName}</div>
             <div className="text-sm text-slate-600">
               {row.reference} · {row.visitType} · {row.status}

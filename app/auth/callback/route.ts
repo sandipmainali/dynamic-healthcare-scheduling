@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/src/lib/supabase/server";
+import { safeAuthRedirect } from "@/src/server/auth/redirect";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("next") ?? "/appointments";
+  const next = safeAuthRedirect(url.searchParams.get("next"));
   if (code) {
     const supabase = await createServerSupabase();
     await supabase.auth.exchangeCodeForSession(code);

@@ -23,14 +23,15 @@ export class AdminDoctorService {
     if (!doctorRole) throw new DomainError("DOCTOR role is not seeded");
 
     return this.db.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          authSubject: input.authSubject,
-          email: input.email,
-          displayName: input.displayName,
-          status: "INVITED",
-          roles: { create: { roleId: doctorRole.id } },
-        },
+      const user = await tx.user.upsert({
+        where: { authSubject: input.authSubject },
+        update: { email: input.email, displayName: input.displayName, status: "INVITED" },
+        create: { authSubject: input.authSubject, email: input.email, displayName: input.displayName, status: "INVITED" },
+      });
+      await tx.userRole.upsert({
+        where: { userId_roleId: { userId: user.id, roleId: doctorRole.id } },
+        update: {},
+        create: { userId: user.id, roleId: doctorRole.id },
       });
       const doctor = await tx.doctor.create({
         data: {

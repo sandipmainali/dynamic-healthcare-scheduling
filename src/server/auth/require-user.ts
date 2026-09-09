@@ -57,6 +57,18 @@ export async function tryUserContext() {
 
 export async function requirePatientContext() {
   const ctx = await loadSessionUser();
+  const cookieStore = await cookies();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error("Supabase environment variables are not configured");
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: (items) => items.forEach(({ name, value, options }) => cookieStore.set(name, value, options)),
+    },
+  });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user?.email_confirmed_at) throw new ApiAuthError("Email verification is required", 403);
   if (!ctx.user.patient || !ctx.roleCodes.includes("PATIENT")) {
     throw new ApiAuthError("A patient account is required", 403);
   }

@@ -34,8 +34,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         const { error: signError } = await supabase.auth.signInWithPassword({ email, password });
         if (signError) throw signError;
       }
-      router.push(next);
-      router.refresh();
+      if (mode === "signup") {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      } else {
+        router.push(next);
+        router.refresh();
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Authentication failed");
     } finally {
@@ -44,29 +48,29 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <form action={onSubmit} className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-[var(--line)] bg-white p-8 shadow-sm">
+    <form action={onSubmit} className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-(--line) bg-white p-8 shadow-sm">
       <h1 className="text-xl font-semibold">{mode === "login" ? "Sign in" : "Create patient account"}</h1>
       {mode === "signup" ? (
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm">
             Given name
-            <input name="givenName" required className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" />
+            <input name="givenName" required className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
           </label>
           <label className="block text-sm">
             Family name
-            <input name="familyName" required className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" />
+            <input name="familyName" required className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
           </label>
         </div>
       ) : null}
       <label className="block text-sm">
         Email
-        <input name="email" type="email" required className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" />
+        <input name="email" type="email" required className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
       </label>
       <label className="block text-sm">
         Password
-        <input name="password" type="password" minLength={8} required className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2" />
+        <input name="password" type="password" minLength={8} required className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
       </label>
-      {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
       <button
         type="submit"
         disabled={pending}
@@ -74,6 +78,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       >
         {pending ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
       </button>
+      {mode === "login" ? (
+        <a href="/forgot-password" className="block text-center text-sm text-teal-800">
+          Forgot your password?
+        </a>
+      ) : null}
     </form>
   );
 }

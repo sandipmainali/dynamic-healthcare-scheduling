@@ -16,7 +16,7 @@ BEGIN
     new.id,
     COALESCE(new.email, new.id::text || '@unknown.local'),
     COALESCE(new.raw_user_meta_data ->> 'full_name', 'New patient'),
-    'ACTIVE'
+    CASE WHEN COALESCE(new.raw_user_meta_data ->> 'account_type', 'PATIENT') = 'PATIENT' THEN 'ACTIVE' ELSE 'INVITED' END
   )
   ON CONFLICT (auth_subject) DO UPDATE
     SET email = EXCLUDED.email,
@@ -24,22 +24,24 @@ BEGIN
         updated_at = now()
   RETURNING id INTO app_user_id;
 
-  SELECT id INTO patient_role_id FROM public.roles WHERE code = 'PATIENT';
-  IF patient_role_id IS NULL THEN
-    RAISE EXCEPTION 'PATIENT role must be seeded before user signup';
+  IF COALESCE(new.raw_user_meta_data ->> 'account_type', 'PATIENT') = 'PATIENT' THEN
+    SELECT id INTO patient_role_id FROM public.roles WHERE code = 'PATIENT';
+    IF patient_role_id IS NULL THEN
+      RAISE EXCEPTION 'PATIENT role must be seeded before user signup';
+    END IF;
+
+    INSERT INTO public.user_roles (user_id, role_id)
+    VALUES (app_user_id, patient_role_id)
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO public.patients (user_id, medical_record_no, given_name, family_name)
+    SELECT
+      app_user_id,
+      'TMP-' || replace(new.id::text, '-', ''),
+      COALESCE(new.raw_user_meta_data ->> 'given_name', 'Pending'),
+      COALESCE(new.raw_user_meta_data ->> 'family_name', 'Profile')
+    WHERE NOT EXISTS (SELECT 1 FROM public.patients p WHERE p.user_id = app_user_id);
   END IF;
-
-  INSERT INTO public.user_roles (user_id, role_id)
-  VALUES (app_user_id, patient_role_id)
-  ON CONFLICT DO NOTHING;
-
-  INSERT INTO public.patients (user_id, medical_record_no, given_name, family_name)
-  SELECT
-    app_user_id,
-    'TMP-' || replace(new.id::text, '-', ''),
-    COALESCE(new.raw_user_meta_data ->> 'given_name', 'Pending'),
-    COALESCE(new.raw_user_meta_data ->> 'family_name', 'Profile')
-  WHERE NOT EXISTS (SELECT 1 FROM public.patients p WHERE p.user_id = app_user_id);
 
   RETURN new;
 END;

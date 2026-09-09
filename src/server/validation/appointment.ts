@@ -72,14 +72,24 @@ export const createDoctorSchema = z.object({
   specialization: z.string().max(160).optional(),
   experienceYears: z.number().int().min(0).max(70).optional(),
   defaultDurationMinutes: z.number().int().min(5).max(120).default(25),
-  authSubject: z.string().uuid(),
 });
+
+const localTimeSchema = z.string().regex(/^\d{2}:\d{2}$/).refine((value) => {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours <= 23 && minutes <= 59;
+}, "must be a valid 24-hour time");
 
 export const availabilityRuleSchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
-  startLocalTime: z.string().regex(/^\d{2}:\d{2}$/),
-  endLocalTime: z.string().regex(/^\d{2}:\d{2}$/),
+  startLocalTime: localTimeSchema,
+  endLocalTime: localTimeSchema,
   effectiveFrom: z.string().date(),
   effectiveTo: z.string().date().optional(),
   slotIntervalMinutes: z.number().int().min(5).max(60).default(5),
+}).refine((value) => value.startLocalTime < value.endLocalTime, {
+  message: "endLocalTime must be after startLocalTime",
+  path: ["endLocalTime"],
+}).refine((value) => !value.effectiveTo || value.effectiveFrom <= value.effectiveTo, {
+  message: "effectiveTo must be on or after effectiveFrom",
+  path: ["effectiveTo"],
 });

@@ -103,6 +103,28 @@ Cron: `POST /api/v1/jobs/expire-holds` with header `x-cron-secret` every minute.
 
 ## Next work (frontend + remaining backend)
 
+## Authentication documentation
+
+- [Authentication and authorization requirements](docs/requirements/authentication-and-authorization.md)
+- [Frontend authentication requirements](docs/requirements/frontend-authentication.md)
+- [Authentication architecture and Supabase configuration](docs/architecture/authentication-authorization.md)
+- [Authentication rollout plan](docs/plans/authentication-rollout.md)
+- [Frontend delivery plan](docs/plans/frontend-delivery-plan.md)
+- [Authentication work tracker](docs/tracking/authentication.md)
+- [Frontend delivery tracker](docs/tracking/frontend-delivery.md)
+
+The current policy is patient self-registration only. Doctors, receptionists, admins, and super-admins are provisioned by invitation; roles are never accepted from browser input. Production super-admin bootstrap is a one-time operational action with no default credential.
+
+### Delivery status
+
+The API/domain foundation is substantially implemented. Authentication is a
+partial foundation: Supabase SSR, patient trigger, server-only staff invitation,
+Prisma role/status checks, and callback protection exist. The remaining major
+track is frontend integration: complete patient auth/recovery, staff invitation
+acceptance and MFA, role workspaces, authorization-matrix tests, accessibility,
+and production configuration. See the [frontend delivery plan](docs/plans/frontend-delivery-plan.md)
+for the dependency-ordered implementation sequence.
+
 | Priority | Item |
 | --- | --- |
 | 1 | Supabase Auth UI: patient signup/login, email verify, session cookies |
