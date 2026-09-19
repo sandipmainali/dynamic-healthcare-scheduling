@@ -14,6 +14,20 @@ enum UserStatus {
   DISABLED
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum InvitationRole {
+  ADMIN
+  RECEPTIONIST
+  DOCTOR
+  SUPERADMIN
+}
+
 enum AppointmentStatus {
   HELD
   PENDING_PAYMENT
@@ -110,23 +124,48 @@ enum Gender {
 }
 
 model User {
-  id                String                     @id @default(uuid()) @db.Uuid
-  authSubject       String                     @unique @map("auth_subject") @db.Uuid
-  email             String                     @unique @db.VarChar(320)
-  displayName       String?                    @map("display_name") @db.VarChar(160)
-  status            UserStatus                 @default(ACTIVE)
-  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  roles             UserRole[]
-  patient           Patient?
-  doctor            Doctor?
-  appointmentEvents AppointmentStatusHistory[] @relation("AppointmentEventActor")
-  notifications     Notification[]
-  audits            AuditLog[]                 @relation("AuditActor")
-  createdBlocks     ScheduleBlock[]            @relation("BlockCreator")
-  createdDoctors    Doctor[]                   @relation("DoctorCreatedBy")
+  id                 String                     @id @default(uuid()) @db.Uuid
+  authSubject        String                     @unique @map("auth_subject") @db.Uuid
+  email              String                     @unique @db.VarChar(320)
+  displayName        String?                    @map("display_name") @db.VarChar(160)
+  status             UserStatus                 @default(ACTIVE)
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roles              UserRole[]
+  patient            Patient?
+  doctor             Doctor?
+  appointmentEvents  AppointmentStatusHistory[] @relation("AppointmentEventActor")
+  notifications      Notification[]
+  audits             AuditLog[]                 @relation("AuditActor")
+  createdBlocks      ScheduleBlock[]            @relation("BlockCreator")
+  createdDoctors     Doctor[]                   @relation("DoctorCreatedBy")
+  sentInvitations    Invitation[]               @relation("InvitationInviter")
+  acceptedInvitation Invitation?                @relation("InvitationAcceptedUser")
 
   @@map("users")
+}
+
+model Invitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  email          String           @db.VarChar(320)
+  role           InvitationRole
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime         @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime?        @map("revoked_at") @db.Timestamptz(6)
+  acceptedAt     DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  lastSentAt     DateTime?        @map("last_sent_at") @db.Timestamptz(6)
+  idempotencyKey String           @map("idempotency_key") @db.Uuid
+  invitedById    String           @map("invited_by_id") @db.Uuid
+  acceptedUserId String?          @unique @map("accepted_user_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  invitedBy      User             @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedUser   User?            @relation("InvitationAcceptedUser", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+
+  @@unique([email, role, idempotencyKey])
+  @@index([email, status])
+  @@index([expiresAt])
+  @@map("invitations")
 }
 
 model Role {
@@ -226,15 +265,15 @@ model DoctorDepartment {
 }
 
 model ConsultationFee {
-  id            String    @id @default(uuid()) @db.Uuid
-  doctorId      String    @map("doctor_id") @db.Uuid
-  departmentId  String    @map("department_id") @db.Uuid
-  visitType     VisitType @map("visit_type")
-  amountMinor   Int       @map("amount_minor")
-  currency      String    @default("NPR") @db.Char(3)
-  effectiveFrom DateTime  @map("effective_from") @db.Date
-  effectiveTo   DateTime? @map("effective_to") @db.Date
-  doctor        Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  id            String     @id @default(uuid()) @db.Uuid
+  doctorId      String     @map("doctor_id") @db.Uuid
+  departmentId  String     @map("department_id") @db.Uuid
+  visitType     VisitType  @map("visit_type")
+  amountMinor   Int        @map("amount_minor")
+  currency      String     @default("NPR") @db.Char(3)
+  effectiveFrom DateTime   @map("effective_from") @db.Date
+  effectiveTo   DateTime?  @map("effective_to") @db.Date
+  doctor        Doctor     @relation(fields: [doctorId], references: [id], onDelete: Cascade)
   department    Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 
   @@unique([doctorId, departmentId, visitType, effectiveFrom])
@@ -275,40 +314,40 @@ model ScheduleBlock {
 }
 
 model Appointment {
-  id                     String                     @id @default(uuid()) @db.Uuid
-  publicReference        String                     @unique @map("public_reference") @db.VarChar(40)
-  requestId              String?                    @unique @map("request_id") @db.Uuid
-  patientId              String                     @map("patient_id") @db.Uuid
-  doctorId               String                     @map("doctor_id") @db.Uuid
-  departmentId           String                     @map("department_id") @db.Uuid
-  visitType              VisitType                  @map("visit_type")
-  status                 AppointmentStatus          @default(HELD)
-  priority               AppointmentPriority        @default(ROUTINE)
-  startsAt               DateTime                   @map("starts_at") @db.Timestamptz(6)
-  endsAt                 DateTime                   @map("ends_at") @db.Timestamptz(6)
-  estimatedMinutes       Int                        @map("estimated_minutes")
-  holdExpiresAt          DateTime?                  @map("hold_expires_at") @db.Timestamptz(6)
-  attendanceConfirmedAt  DateTime?                  @map("attendance_confirmed_at") @db.Timestamptz(6)
-  delayMinutes           Int                        @default(0) @map("delay_minutes")
-  etaStartsAt            DateTime?                  @map("eta_starts_at") @db.Timestamptz(6)
-  reason                 String?                    @db.VarChar(1000)
-  consultationNote       String?                    @map("consultation_note") @db.Text
-  intakeAnswers          Json?                      @map("intake_answers")
-  checkedInAt            DateTime?                  @map("checked_in_at") @db.Timestamptz(6)
-  consultationFeeMinor   Int                        @default(0) @map("consultation_fee_minor")
-  feeCurrency            String                     @default("NPR") @map("fee_currency") @db.Char(3)
-  version                Int                        @default(1)
-  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  patient                Patient                    @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  doctor                 Doctor                     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
-  department             Department                 @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  statusHistory          AppointmentStatusHistory[]
-  queueEntry             QueueEntry?
-  payments               Payment[]
-  predictions            DurationPrediction[]
-  transferOffers         TransferOffer[]
-  intakeFiles            IntakeFile[]
+  id                    String                     @id @default(uuid()) @db.Uuid
+  publicReference       String                     @unique @map("public_reference") @db.VarChar(40)
+  requestId             String?                    @unique @map("request_id") @db.Uuid
+  patientId             String                     @map("patient_id") @db.Uuid
+  doctorId              String                     @map("doctor_id") @db.Uuid
+  departmentId          String                     @map("department_id") @db.Uuid
+  visitType             VisitType                  @map("visit_type")
+  status                AppointmentStatus          @default(HELD)
+  priority              AppointmentPriority        @default(ROUTINE)
+  startsAt              DateTime                   @map("starts_at") @db.Timestamptz(6)
+  endsAt                DateTime                   @map("ends_at") @db.Timestamptz(6)
+  estimatedMinutes      Int                        @map("estimated_minutes")
+  holdExpiresAt         DateTime?                  @map("hold_expires_at") @db.Timestamptz(6)
+  attendanceConfirmedAt DateTime?                  @map("attendance_confirmed_at") @db.Timestamptz(6)
+  delayMinutes          Int                        @default(0) @map("delay_minutes")
+  etaStartsAt           DateTime?                  @map("eta_starts_at") @db.Timestamptz(6)
+  reason                String?                    @db.VarChar(1000)
+  consultationNote      String?                    @map("consultation_note") @db.Text
+  intakeAnswers         Json?                      @map("intake_answers")
+  checkedInAt           DateTime?                  @map("checked_in_at") @db.Timestamptz(6)
+  consultationFeeMinor  Int                        @default(0) @map("consultation_fee_minor")
+  feeCurrency           String                     @default("NPR") @map("fee_currency") @db.Char(3)
+  version               Int                        @default(1)
+  createdAt             DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  patient               Patient                    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor                Doctor                     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  department            Department                 @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  statusHistory         AppointmentStatusHistory[]
+  queueEntry            QueueEntry?
+  payments              Payment[]
+  predictions           DurationPrediction[]
+  transferOffers        TransferOffer[]
+  intakeFiles           IntakeFile[]
 
   @@index([doctorId, startsAt])
   @@index([patientId, startsAt])
