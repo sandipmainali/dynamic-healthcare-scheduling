@@ -31,9 +31,16 @@ export class DoctorStatusService {
   }
 
   private async offerTransfers(doctorId: string, actorUserId?: string, reason?: string) {
+    const now = this.clock();
     const upcoming = await this.db.appointment.findMany({
-      where: { doctorId, status: { in: ["CONFIRMED", "PENDING_PAYMENT", "HELD"] }, startsAt: { gte: this.clock() } },
+      where: {
+        doctorId,
+        status: { in: ["CONFIRMED", "PENDING_PAYMENT", "HELD", "CHECKED_IN"] },
+        // Checked-in patients are already waiting; everyone else must still be in the future.
+        OR: [{ status: "CHECKED_IN" }, { startsAt: { gte: now } }],
+      },
       include: { patient: true, department: true },
+      orderBy: { startsAt: "asc" },
     });
     const availability = new AvailabilityService(this.db);
     let offersCreated = 0;
@@ -57,6 +64,9 @@ export class DoctorStatusService {
             appointmentId: appointment.id,
             fromDoctorId: doctorId,
             toDoctorId: peer.id,
+            departmentId: appointment.departmentId,
+            initiatedBy: "SYSTEM",
+            reason,
             proposedStartsAt: slot.startsAt,
             proposedEndsAt: slot.endsAt,
             expiresAt: new Date(this.clock().getTime() + 30 * 60_000),
@@ -101,6 +111,120 @@ export class DoctorStatusService {
     return { doctorId, offersCreated };
   }
 
+  /**
+   * Doctor-initiated referral: hand a specific patient off to a colleague, optionally in a
+   * different department (e.g. the patient's condition needs a different specialty), independent
+   * of the doctor's own clinical status. Mirrors the system-generated emergency fallback flow so
+   * the patient sees and decides on the same accept/reject/refund/reschedule offer UI.
+   */
+  async requestManualTransfer(params: {
+    appointmentId: string;
+    fromDoctorId: string;
+    targetDepartmentId: string;
+    targetDoctorId?: string;
+    reason: string;
+    actorUserId?: string;
+  }) {
+    const appointment = await this.db.appointment.findUniqueOrThrow({
+      where: { id: params.appointmentId },
+      include: { patient: true },
+    });
+    if (appointment.doctorId !== params.fromDoctorId) {
+      throw new DomainError("Appointment is not assigned to this doctor", 403);
+    }
+    if (!["CONFIRMED", "PENDING_PAYMENT", "HELD", "CHECKED_IN"].includes(appointment.status)) {
+      throw new DomainError("Appointment is not in a transferable state");
+    }
+
+    const availability = new AvailabilityService(this.db);
+    const date = appointment.startsAt.toISOString().slice(0, 10);
+
+    let targetDoctor: { id: string } | null = null;
+    if (params.targetDoctorId) {
+      targetDoctor = await this.db.doctor.findFirst({
+        where: {
+          id: params.targetDoctorId,
+          active: true,
+          departments: { some: { departmentId: params.targetDepartmentId } },
+        },
+        select: { id: true },
+      });
+      if (!targetDoctor) throw new DomainError("Target doctor is not part of the target department");
+    } else {
+      const candidates = await this.db.doctor.findMany({
+        where: {
+          id: { not: params.fromDoctorId },
+          active: true,
+          clinicalStatus: "AVAILABLE",
+          departments: { some: { departmentId: params.targetDepartmentId } },
+        },
+        select: { id: true },
+      });
+      for (const candidate of candidates) {
+        const slots = await availability.listSlots(candidate.id, date, appointment.visitType);
+        if (slots[0]) {
+          targetDoctor = candidate;
+          break;
+        }
+      }
+    }
+    if (!targetDoctor) throw new DomainError("No available doctor was found in the target department for this date");
+
+    const slots = await availability.listSlots(targetDoctor.id, date, appointment.visitType);
+    const slot = slots.find((candidate) => candidate.startsAt >= appointment.startsAt) ?? slots[0];
+    if (!slot) throw new DomainError("The target doctor has no open slots for this appointment date");
+
+    await this.db.transferOffer.updateMany({
+      where: { appointmentId: appointment.id, status: "OFFERED" },
+      data: { status: "SUPERSEDED" },
+    });
+
+    const offer = await this.db.transferOffer.create({
+      data: {
+        appointmentId: appointment.id,
+        fromDoctorId: params.fromDoctorId,
+        toDoctorId: targetDoctor.id,
+        departmentId: params.targetDepartmentId,
+        initiatedBy: "DOCTOR",
+        reason: params.reason,
+        proposedStartsAt: slot.startsAt,
+        proposedEndsAt: slot.endsAt,
+        expiresAt: new Date(this.clock().getTime() + 60 * 60_000),
+      },
+    });
+
+    if (appointment.patient.userId) {
+      await this.db.notification.create({
+        data: {
+          userId: appointment.patient.userId,
+          channel: "IN_APP",
+          templateKey: "appointment-referral-offer",
+          payload: {
+            appointmentId: appointment.id,
+            reason: params.reason,
+            toDoctorId: targetDoctor.id,
+            departmentId: params.targetDepartmentId,
+            proposedStartsAt: slot.startsAt.toISOString(),
+            actions: ["ACCEPT", "REJECT", "REFUND", "RESCHEDULE"],
+          },
+          outbox: { create: { topic: "notification.send", payload: { appointmentId: appointment.id } } },
+        },
+      });
+    }
+
+    await this.db.auditLog.create({
+      data: {
+        action: "doctor.transfer.request",
+        entityType: "appointment",
+        entityId: appointment.id,
+        actorUserId: params.actorUserId,
+        after: { toDoctorId: targetDoctor.id, departmentId: params.targetDepartmentId, reason: params.reason },
+      },
+    });
+
+    return offer;
+  }
+
   async decideTransfer(params: {
     appointmentId: string;
     offerId: string;
@@ -120,6 +244,7 @@ export class DoctorStatusService {
         where: { id: offer.appointmentId },
         data: {
           doctorId: offer.toDoctorId,
+          departmentId: offer.departmentId,
           startsAt: offer.proposedStartsAt,
           endsAt: offer.proposedEndsAt,
           etaStartsAt: offer.proposedStartsAt,
@@ -127,6 +252,10 @@ export class DoctorStatusService {
         },
       });
       await this.db.transferOffer.update({ where: { id: offer.id }, data: { status: "ACCEPTED" } });
+      await this.db.transferOffer.updateMany({
+        where: { appointmentId: offer.appointmentId, status: "OFFERED", id: { not: offer.id } },
+        data: { status: "SUPERSEDED" },
+      });
       return updated;
     }
     if (params.decision === "REJECT") {

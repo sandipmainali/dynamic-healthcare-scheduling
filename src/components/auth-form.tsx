@@ -37,7 +37,26 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (mode === "signup") {
         router.push(`/verify-email?email=${encodeURIComponent(email)}`);
       } else {
-        router.push(next);
+        const profile = await fetch("/api/v1/me", { credentials: "include" });
+        const accountBody = await profile.json().catch(() => null) as { error?: string; roles?: string[]; status?: string } | null;
+        if (!profile.ok) throw new Error(accountBody?.error ?? "Unable to load your account");
+        const account = accountBody ?? {};
+        const roles = account.roles ?? [];
+        const isStaff = roles.some((role) => ["DOCTOR", "RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(role));
+        if (isStaff) {
+          const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          const factors = await supabase.auth.mfa.listFactors();
+          const hasVerifiedFactor = factors.data?.totp.some((factor) => factor.status === "verified") ?? false;
+          router.push(!hasVerifiedFactor || assurance.data?.currentLevel !== "aal2"
+            ? "/security/mfa"
+            : account.status === "INVITED"
+              ? "/profile"
+            : roles.includes("SUPERADMIN") || roles.includes("ADMIN")
+              ? "/admin"
+              : roles.includes("DOCTOR") ? "/doctor" : "/reception");
+        } else {
+          router.push(next);
+        }
         router.refresh();
       }
     } catch (cause) {

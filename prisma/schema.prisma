@@ -116,6 +116,21 @@ enum TransferOfferStatus {
   SUPERSEDED
 }
 
+enum TransferInitiator {
+  SYSTEM
+  DOCTOR
+  ADMIN
+}
+
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  DECLINED
+}
+
 enum Gender {
   FEMALE
   MALE
@@ -190,35 +205,38 @@ model UserRole {
 }
 
 model Department {
-  id           String             @id @default(uuid()) @db.Uuid
-  code         String             @unique @db.VarChar(32)
-  name         String             @unique @db.VarChar(120)
-  description  String?            @db.Text
-  active       Boolean            @default(true)
-  doctors      DoctorDepartment[]
-  appointments Appointment[]
-  fees         ConsultationFee[]
-  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String             @id @default(uuid()) @db.Uuid
+  code            String             @unique @db.VarChar(32)
+  name            String             @unique @db.VarChar(120)
+  description     String?            @db.Text
+  active          Boolean            @default(true)
+  doctors         DoctorDepartment[]
+  appointments    Appointment[]
+  fees            ConsultationFee[]
+  transferOffers  TransferOffer[]
+  waitlistEntries WaitlistEntry[]
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("departments")
 }
 
 model Patient {
-  id              String        @id @default(uuid()) @db.Uuid
-  userId          String?       @unique @map("user_id") @db.Uuid
-  medicalRecordNo String        @unique @map("medical_record_no") @db.VarChar(40)
-  givenName       String        @map("given_name") @db.VarChar(100)
-  familyName      String        @map("family_name") @db.VarChar(100)
-  dateOfBirth     DateTime?     @map("date_of_birth") @db.Date
-  gender          Gender        @default(UNDISCLOSED)
-  bloodGroup      String?       @map("blood_group") @db.VarChar(8)
-  phoneE164       String?       @unique @map("phone_e164") @db.VarChar(20)
-  preferredLocale String        @default("en") @map("preferred_locale") @db.VarChar(10)
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String?         @unique @map("user_id") @db.Uuid
+  medicalRecordNo String          @unique @map("medical_record_no") @db.VarChar(40)
+  givenName       String          @map("given_name") @db.VarChar(100)
+  familyName      String          @map("family_name") @db.VarChar(100)
+  dateOfBirth     DateTime?       @map("date_of_birth") @db.Date
+  gender          Gender          @default(UNDISCLOSED)
+  bloodGroup      String?         @map("blood_group") @db.VarChar(8)
+  phoneE164       String?         @unique @map("phone_e164") @db.VarChar(20)
+  preferredLocale String          @default("en") @map("preferred_locale") @db.VarChar(10)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   appointments    Appointment[]
   intakeFiles     IntakeFile[]
+  waitlistEntries WaitlistEntry[]
 
   @@index([familyName, givenName])
   @@map("patients")
@@ -248,8 +266,28 @@ model Doctor {
   outgoingTransfers      TransferOffer[]      @relation("TransferFromDoctor")
   incomingTransfers      TransferOffer[]      @relation("TransferToDoctor")
   fees                   ConsultationFee[]
+  visitDurations         VisitTypeDuration[]
+  waitlistEntries        WaitlistEntry[]
 
   @@map("doctors")
+}
+
+/// Reserved-slot durations per visit type (e.g. New consultation 30-35 min, Follow-up 15-20 min).
+/// A doctor may override the clinic-wide default for any visit type; unconfigured visit types fall
+/// back to the defaults in `duration-estimator.ts`.
+model VisitTypeDuration {
+  id             String    @id @default(uuid()) @db.Uuid
+  doctorId       String    @map("doctor_id") @db.Uuid
+  visitType      VisitType @map("visit_type")
+  minMinutes     Int       @map("min_minutes")
+  maxMinutes     Int       @map("max_minutes")
+  defaultMinutes Int       @map("default_minutes")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  doctor         Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, visitType])
+  @@map("visit_type_durations")
 }
 
 model DoctorDepartment {
@@ -334,6 +372,7 @@ model Appointment {
   consultationNote      String?                    @map("consultation_note") @db.Text
   intakeAnswers         Json?                      @map("intake_answers")
   checkedInAt           DateTime?                  @map("checked_in_at") @db.Timestamptz(6)
+  checkedOutAt          DateTime?                  @map("checked_out_at") @db.Timestamptz(6)
   consultationFeeMinor  Int                        @default(0) @map("consultation_fee_minor")
   feeCurrency           String                     @default("NPR") @map("fee_currency") @db.Char(3)
   version               Int                        @default(1)
@@ -378,6 +417,9 @@ model TransferOffer {
   appointmentId    String              @map("appointment_id") @db.Uuid
   fromDoctorId     String              @map("from_doctor_id") @db.Uuid
   toDoctorId       String              @map("to_doctor_id") @db.Uuid
+  departmentId     String              @map("department_id") @db.Uuid
+  initiatedBy      TransferInitiator   @default(SYSTEM) @map("initiated_by")
+  reason           String?             @db.VarChar(500)
   proposedStartsAt DateTime            @map("proposed_starts_at") @db.Timestamptz(6)
   proposedEndsAt   DateTime            @map("proposed_ends_at") @db.Timestamptz(6)
   status           TransferOfferStatus @default(OFFERED)
@@ -386,6 +428,7 @@ model TransferOffer {
   appointment      Appointment         @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
   fromDoctor       Doctor              @relation("TransferFromDoctor", fields: [fromDoctorId], references: [id], onDelete: Restrict)
   toDoctor         Doctor              @relation("TransferToDoctor", fields: [toDoctorId], references: [id], onDelete: Restrict)
+  department       Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 
   @@index([appointmentId, status])
   @@map("transfer_offers")
@@ -417,6 +460,39 @@ model QueueEntry {
 
   @@index([queueDate, priorityScore, arrivedAt])
   @@map("queue_entries")
+}
+
+/// A patient's request to be seen when a doctor has no open slots on their preferred date(s).
+/// Ranked by `priorityScore` (visit-type + clinical priority + wait time) and processed whenever a
+/// CONFIRMED/CONFIRMED-adjacent appointment is cancelled for the same doctor: the top eligible
+/// entry is notified, given a short window to confirm, and — on confirmation — an appointment is
+/// created for the freed slot. If it expires or is declined, the next eligible entry is notified.
+model WaitlistEntry {
+  id                     String              @id @default(uuid()) @db.Uuid
+  patientId              String              @map("patient_id") @db.Uuid
+  doctorId               String              @map("doctor_id") @db.Uuid
+  departmentId           String              @map("department_id") @db.Uuid
+  visitType              VisitType           @map("visit_type")
+  priority               AppointmentPriority @default(ROUTINE)
+  preferredDate          DateTime            @map("preferred_date") @db.Date
+  status                 WaitlistStatus      @default(WAITING)
+  priorityScore          Int                 @default(0) @map("priority_score")
+  notifiedAt             DateTime?           @map("notified_at") @db.Timestamptz(6)
+  notifyExpiresAt        DateTime?           @map("notify_expires_at") @db.Timestamptz(6)
+  offeredStartsAt        DateTime?           @map("offered_starts_at") @db.Timestamptz(6)
+  offeredEndsAt          DateTime?           @map("offered_ends_at") @db.Timestamptz(6)
+  resultingAppointmentId String?             @unique @map("resulting_appointment_id") @db.Uuid
+  reason                 String?             @db.VarChar(500)
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  patient                Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor                 Doctor              @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  department             Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([doctorId, preferredDate, status, priorityScore])
+  @@index([patientId, status])
+  @@index([status, notifyExpiresAt])
+  @@map("waitlist_entries")
 }
 
 model Payment {

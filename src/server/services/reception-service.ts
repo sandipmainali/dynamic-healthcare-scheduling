@@ -143,6 +143,7 @@ export class ReceptionService {
       data: {
         status: AppointmentStatus.COMPLETED,
         consultationNote: note ?? current.consultationNote,
+        checkedOutAt: this.clock(),
         version: { increment: 1 },
       },
     });

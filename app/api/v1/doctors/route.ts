@@ -5,10 +5,15 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    const departmentId = new URL(request.url).searchParams.get("departmentId");
+    const url = new URL(request.url);
+    const departmentId = url.searchParams.get("departmentId");
+    // This endpoint is patient-facing (booking flow): only clinicians who are currently
+    // marked Available should be offered for a new booking. Busy/Emergency/Unavailable
+    // doctors are hidden here; staff manage the full roster via /api/v1/admin/doctors.
     const doctors = await prisma.doctor.findMany({
       where: {
         active: true,
+        clinicalStatus: "AVAILABLE",
         ...(departmentId ? { departments: { some: { departmentId } } } : {}),
       },
       include: {

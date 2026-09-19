@@ -58,8 +58,26 @@ export default async function AppointmentDetailPage({
               {appointment.visitType} · {appointment.priority}
             </dd>
           </div>
+          {appointment.checkedInAt ? (
+            <div>
+              <dt className="text-slate-500">Checked in</dt>
+              <dd>{formatWhen(appointment.checkedInAt.toISOString())}</dd>
+            </div>
+          ) : null}
+          {appointment.checkedOutAt ? (
+            <div>
+              <dt className="text-slate-500">Checked out</dt>
+              <dd>{formatWhen(appointment.checkedOutAt.toISOString())}</dd>
+            </div>
+          ) : null}
         </dl>
       </div>
+      {appointment.consultationNote ? (
+        <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
+          <h2 className="font-semibold">Consultation note</h2>
+          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{appointment.consultationNote}</p>
+        </div>
+      ) : null}
       {isOwner ? (
         <AppointmentActions
           appointmentId={appointment.id}

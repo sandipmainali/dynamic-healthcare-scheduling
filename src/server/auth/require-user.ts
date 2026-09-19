@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/src/server/db";
 import { ApiAuthError } from "@/src/server/errors";
 import type { User } from "@/src/generated/prisma/client";
+import { requireStaffMfa } from "./mfa";
 
 export type AppUserContext = {
   authUserId: string;
@@ -10,7 +11,7 @@ export type AppUserContext = {
   roleCodes: string[];
 };
 
-async function loadSessionUser(): Promise<AppUserContext> {
+async function loadSessionUser(options: { allowInvited?: boolean } = {}): Promise<AppUserContext> {
   const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -34,7 +35,9 @@ async function loadSessionUser(): Promise<AppUserContext> {
     where: { authSubject: user.id },
     include: { patient: true, doctor: true, roles: { include: { role: true } } },
   });
-  if (!appUser || appUser.status !== "ACTIVE") throw new ApiAuthError("Account is not active", 403);
+  if (!appUser || (appUser.status !== "ACTIVE" && !(options.allowInvited && appUser.status === "INVITED"))) {
+    throw new ApiAuthError("Account is not active", 403);
+  }
 
   return {
     authUserId: user.id,
@@ -43,8 +46,8 @@ async function loadSessionUser(): Promise<AppUserContext> {
   };
 }
 
-export async function requireUserContext() {
-  return loadSessionUser();
+export async function requireUserContext(options?: { allowInvited?: boolean }) {
+  return loadSessionUser(options);
 }
 
 export async function tryUserContext() {
@@ -80,6 +83,7 @@ export async function requireDoctorContext() {
   if (!ctx.user.doctor || !ctx.roleCodes.includes("DOCTOR")) {
     throw new ApiAuthError("A doctor account is required", 403);
   }
+  await requireStaffMfa();
   return { ...ctx, doctorId: ctx.user.doctor.id };
 }
 
@@ -87,6 +91,9 @@ export async function requireRole(codes: string[]) {
   const ctx = await loadSessionUser();
   if (!ctx.roleCodes.some((code) => codes.includes(code))) {
     throw new ApiAuthError("Insufficient permissions", 403);
+  }
+  if (ctx.roleCodes.some((code) => ["DOCTOR", "RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(code))) {
+    await requireStaffMfa();
   }
   return ctx;
 }

@@ -12,9 +12,14 @@ export default function ForgotPasswordPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
-    await createBrowserSupabase().auth.resetPasswordForEmail(email, {
+    const { error } = await createBrowserSupabase().auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
+    if (error) {
+      setMessage("Unable to start password recovery. Check the configured redirect URL and try again.");
+      setPending(false);
+      return;
+    }
     setMessage("If an account exists for that email, recovery instructions have been sent.");
     setPending(false);
   }

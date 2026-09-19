@@ -9,11 +9,12 @@ export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const ctx = await requireUserContext();
+    const ctx = await requireUserContext({ allowInvited: true });
     return jsonOk({
       id: ctx.user.id,
       email: ctx.user.email,
       displayName: ctx.user.displayName,
+      status: ctx.user.status,
       roles: ctx.roleCodes,
       patient: ctx.user.patient,
       doctor: ctx.user.doctor,

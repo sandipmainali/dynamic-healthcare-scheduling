@@ -1,6 +1,6 @@
 import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { BookingConflictError, DomainError } from "@/src/server/errors";
-import { DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
+import { DEFAULT_VISIT_DURATIONS, DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
 
 export type CreateBookingInput = {
   requestId: string;
@@ -16,6 +16,26 @@ export type CreateBookingInput = {
 };
 
 const HOLD_TTL_MS = Number(process.env.HOLD_TTL_SECONDS ?? 600) * 1000;
+
+/**
+ * Detects a Postgres exclusion-constraint violation (SQLSTATE 23P01), raised by the
+ * `appointments_no_active_overlap` constraint when two active appointments would overlap
+ * for the same doctor. The Prisma driver-adapter client nests the original Postgres error
+ * code at `meta.driverAdapterError.cause.code` rather than the older top-level `meta.code`,
+ * so both shapes are checked to stay resilient to Prisma client/engine changes.
+ */
+function isExclusionConstraintViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const prismaError = error as {
+    code?: string;
+    meta?: { code?: string; driverAdapterError?: { cause?: { code?: string } } };
+  };
+  return (
+    prismaError.code === "P2004" ||
+    prismaError.meta?.code === "23P01" ||
+    prismaError.meta?.driverAdapterError?.cause?.code === "23P01"
+  );
+}
 
 export class BookingService {
   constructor(
@@ -48,14 +68,21 @@ export class BookingService {
           const age = patient.dateOfBirth
             ? Math.floor((this.clock().getTime() - patient.dateOfBirth.getTime()) / (365.25 * 24 * 3600_000))
             : null;
+          const visitDuration = await tx.visitTypeDuration.findUnique({
+            where: { doctorId_visitType: { doctorId: input.doctorId, visitType: input.visitType } },
+          });
+          const bounds = visitDuration ?? DEFAULT_VISIT_DURATIONS[input.visitType];
           const estimatedMinutes =
             input.estimatedMinutes ??
-            this.estimator.estimate({
-              visitType: input.visitType,
-              priority: input.priority ?? "ROUTINE",
-              defaultDurationMinutes: doctor.defaultDurationMinutes,
-              patientAgeYears: age,
-            });
+            this.estimator.estimate(
+              {
+                visitType: input.visitType,
+                priority: input.priority ?? "ROUTINE",
+                defaultDurationMinutes: doctor.defaultDurationMinutes,
+                patientAgeYears: age,
+              },
+              bounds,
+            );
           if (estimatedMinutes < 5 || estimatedMinutes > 240) throw new DomainError("Invalid duration");
           const endsAt = new Date(input.startsAt.getTime() + estimatedMinutes * 60_000);
 
@@ -123,8 +150,7 @@ export class BookingService {
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error: unknown) {
-      const prismaError = error as { code?: string; meta?: { code?: string } };
-      if (prismaError?.code === "P2004" || prismaError?.meta?.code === "23P01") {
+      if (isExclusionConstraintViolation(error)) {
         throw new BookingConflictError("Selected time was just taken");
       }
       throw error;

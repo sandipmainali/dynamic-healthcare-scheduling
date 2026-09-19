@@ -35,6 +35,7 @@ export function AppNav({ email, displayName, roles }: Props) {
             <>
               <Link href="/book">Book</Link>
               <Link href="/appointments">Appointments</Link>
+              <Link href="/waitlist">Waiting list</Link>
               <Link href="/notifications">Alerts</Link>
             </>
           ) : null}

@@ -105,6 +105,7 @@ Cron: `POST /api/v1/jobs/expire-holds` with header `x-cron-secret` every minute.
 
 ## Authentication documentation
 
+- [Engineering project progress report](docs/PROJECT_PROGRESS.md)
 - [Authentication and authorization requirements](docs/requirements/authentication-and-authorization.md)
 - [Frontend authentication requirements](docs/requirements/frontend-authentication.md)
 - [Authentication architecture and Supabase configuration](docs/architecture/authentication-authorization.md)
@@ -113,17 +114,23 @@ Cron: `POST /api/v1/jobs/expire-holds` with header `x-cron-secret` every minute.
 - [Authentication work tracker](docs/tracking/authentication.md)
 - [Frontend delivery tracker](docs/tracking/frontend-delivery.md)
 
-The current policy is patient self-registration only. Doctors, receptionists, admins, and super-admins are provisioned by invitation; roles are never accepted from browser input. Production super-admin bootstrap is a one-time operational action with no default credential.
+The current policy is patient self-registration only. Doctors, receptionists,
+admins, and super-admins are provisioned by invitation; roles are never
+accepted from browser input. Production super-admin bootstrap is a one-time
+operational action with no default credential. See the
+[engineering progress report](docs/PROJECT_PROGRESS.md) for the current
+implementation, evidence, pitch summary, and release backlog.
 
 ### Delivery status
 
-The API/domain foundation is substantially implemented. Authentication is a
-partial foundation: Supabase SSR, patient trigger, server-only staff invitation,
-Prisma role/status checks, and callback protection exist. The remaining major
-track is frontend integration: complete patient auth/recovery, staff invitation
-acceptance and MFA, role workspaces, authorization-matrix tests, accessibility,
-and production configuration. See the [frontend delivery plan](docs/plans/frontend-delivery-plan.md)
-for the dependency-ordered implementation sequence.
+The API/domain foundation and the main authentication/staff onboarding
+prototype are implemented. The project is a staging candidate, not yet a
+healthcare production release. Remaining release gates include reconciliation,
+resource-level authorization tests, rate limiting, RLS validation, credential
+verification, observability, accessibility testing, and staging UAT. See the
+[engineering progress report](docs/PROJECT_PROGRESS.md) and
+[frontend delivery plan](docs/plans/frontend-delivery-plan.md) for the
+dependency-ordered implementation sequence.
 
 | Priority | Item |
 | --- | --- |

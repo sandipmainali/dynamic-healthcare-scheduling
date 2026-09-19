@@ -55,6 +55,12 @@ export const attendanceSchema = z.object({
   attending: z.boolean(),
 });
 
+export const doctorTransferRequestSchema = z.object({
+  targetDepartmentId: z.string().uuid(),
+  targetDoctorId: z.string().uuid().optional(),
+  reason: z.string().trim().min(1, "Describe the patient's condition or reason for the transfer").max(1000),
+});
+
 export const doctorStatusSchema = z.object({
   clinicalStatus: z.enum(["AVAILABLE", "BUSY", "UNAVAILABLE", "EMERGENCY"]),
   reason: z.string().trim().max(500).optional(),
@@ -72,6 +78,28 @@ export const createDoctorSchema = z.object({
   specialization: z.string().max(160).optional(),
   experienceYears: z.number().int().min(0).max(70).optional(),
   defaultDurationMinutes: z.number().int().min(5).max(120).default(25),
+});
+
+export const visitTypeDurationSchema = z.object({
+  visitType: z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]),
+  minMinutes: z.number().int().min(5).max(240),
+  maxMinutes: z.number().int().min(5).max(240),
+  defaultMinutes: z.number().int().min(5).max(240),
+}).refine((value) => value.minMinutes <= value.maxMinutes, {
+  message: "minMinutes must be less than or equal to maxMinutes",
+  path: ["maxMinutes"],
+}).refine((value) => value.defaultMinutes >= value.minMinutes && value.defaultMinutes <= value.maxMinutes, {
+  message: "defaultMinutes must be between minMinutes and maxMinutes",
+  path: ["defaultMinutes"],
+});
+
+export const joinWaitlistSchema = z.object({
+  doctorId: z.string().uuid(),
+  departmentId: z.string().uuid(),
+  visitType: z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]),
+  preferredDate: z.string().date(),
+  priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
+  reason: z.string().trim().max(500).optional(),
 });
 
 const localTimeSchema = z.string().regex(/^\d{2}:\d{2}$/).refine((value) => {

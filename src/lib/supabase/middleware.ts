@@ -30,7 +30,10 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/reception") ||
     path.startsWith("/admin") ||
     path.startsWith("/notifications") ||
-    path.startsWith("/profile");
+    path.startsWith("/profile") ||
+    path.startsWith("/workspace") ||
+    path.startsWith("/security/mfa") ||
+    path.startsWith("/invitations/accept");
 
   if (!user && isProtected) {
     const login = request.nextUrl.clone();
