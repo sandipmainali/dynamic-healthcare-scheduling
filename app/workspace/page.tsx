@@ -22,7 +22,7 @@ export default async function WorkspacePage() {
     roles.has("RECEPTIONIST") ? { href: "/reception", label: "Reception workspace", description: "Manage arrivals, queue, and walk-ins." } : null,
   ].filter((link): link is { href: string; label: string; description: string } => link !== null);
 
-  if (roles.has("PATIENT") && links.length === 0) redirect("/appointments");
+  if (roles.has("PATIENT") && links.length === 0) redirect("/dashboard");
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-6 py-12">

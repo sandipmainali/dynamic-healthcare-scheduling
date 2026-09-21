@@ -231,6 +231,21 @@ model Patient {
   bloodGroup      String?         @map("blood_group") @db.VarChar(8)
   phoneE164       String?         @unique @map("phone_e164") @db.VarChar(20)
   preferredLocale String          @default("en") @map("preferred_locale") @db.VarChar(10)
+  addressLine1             String?  @map("address_line1") @db.VarChar(200)
+  addressLine2             String?  @map("address_line2") @db.VarChar(200)
+  city                     String?  @db.VarChar(100)
+  stateProvince            String?  @map("state_province") @db.VarChar(100)
+  postalCode               String?  @map("postal_code") @db.VarChar(20)
+  country                  String?  @db.VarChar(100)
+  emergencyContactName     String?  @map("emergency_contact_name") @db.VarChar(150)
+  emergencyContactPhone    String?  @map("emergency_contact_phone") @db.VarChar(20)
+  emergencyContactRelation String?  @map("emergency_contact_relation") @db.VarChar(60)
+  allergies                String?  @db.Text
+  chronicConditions        String?  @map("chronic_conditions") @db.Text
+  currentMedications       String?  @map("current_medications") @db.Text
+  insuranceProvider        String?  @map("insurance_provider") @db.VarChar(150)
+  insurancePolicyNo        String?  @map("insurance_policy_no") @db.VarChar(80)
+  profileCompletedAt       DateTime? @map("profile_completed_at") @db.Timestamptz(6)
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)

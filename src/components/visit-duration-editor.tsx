@@ -82,7 +82,7 @@ export function VisitDurationEditor() {
         {message}
       </p>
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
-        <table className="w-full min-w-[520px] text-left text-sm">
+        <table className="w-full min-w-130 text-left text-sm">
           <caption className="sr-only">Reserved slot durations by visit type</caption>
           <thead>
             <tr className="border-b border-(--line) text-slate-500">

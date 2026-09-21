@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { api, formatWhen } from "@/src/lib/api";
+import Link from "next/link";
+import { api, formatMoney, formatWhen } from "@/src/lib/api";
 import { AvailabilityCalendar } from "@/src/components/availability-calendar";
 import { WaitlistJoinForm } from "@/src/components/waitlist-join-form";
+import { PaymentMethodPicker } from "@/src/components/payment-method-picker";
 
 type Department = { id: string; name: string; code: string };
 type Doctor = { id: string; name: string | null; specialization: string | null; clinicalStatus: string };
@@ -18,8 +19,52 @@ type Slot = {
   estimatedMinutes: number;
 };
 
+const VISIT_TYPES: { id: string; label: string; hint: string }[] = [
+  { id: "NEW", label: "New patient visit", hint: "First time seeing this doctor" },
+  { id: "FOLLOW_UP", label: "Follow-up", hint: "Continuing an existing treatment" },
+  { id: "TELEHEALTH", label: "Telehealth", hint: "Video consultation" },
+  { id: "ROUTINE_CHECKUP", label: "Routine checkup", hint: "General wellness visit" },
+];
+
+const STEPS = ["Department", "Doctor", "Visit type", "Date & time", "Patient info", "Review", "Payment", "Confirmed"] as const;
+type Step = (typeof STEPS)[number];
+
+function StepHeader({ current }: { current: Step }) {
+  const currentIndex = STEPS.indexOf(current);
+  return (
+    <ol className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs">
+      {STEPS.map((label, index) => {
+        const state = index < currentIndex ? "done" : index === currentIndex ? "active" : "todo";
+        return (
+          <li key={label} className="flex items-center gap-2">
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full font-semibold ${
+                state === "done"
+                  ? "bg-teal-800 text-white"
+                  : state === "active"
+                    ? "bg-teal-100 text-teal-900 ring-2 ring-teal-700"
+                    : "bg-slate-100 text-slate-400"
+              }`}
+            >
+              {state === "done" ? "✓" : index + 1}
+            </span>
+            <span className={state === "todo" ? "text-slate-400" : "text-slate-700"}>{label}</span>
+            {index < STEPS.length - 1 ? <span className="mx-1 h-px w-4 bg-(--line)" /> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * Multi-step appointment booking wizard: Department → Doctor → Visit type → Date & time →
+ * Patient info → Review → Payment → Confirmed. Each step is validated before the patient can
+ * continue, and the appointment is only held (server-side, with a 10-minute lock) once the
+ * patient reaches Review and confirms — never speculatively before that.
+ */
 export function BookingWizard() {
-  const router = useRouter();
+  const [step, setStep] = useState<Step>("Department");
   const [departments, setDepartments] = useState<Department[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [departmentId, setDepartmentId] = useState("");
@@ -27,11 +72,18 @@ export function BookingWizard() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [visitType, setVisitType] = useState("NEW");
   const [reason, setReason] = useState("");
+  const [symptoms, setSymptoms] = useState("");
   const [recommendedSlots, setRecommendedSlots] = useState<Slot[]>([]);
   const [selected, setSelected] = useState<Slot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [noAvailability, setNoAvailability] = useState(false);
+  const [heldAppointment, setHeldAppointment] = useState<{
+    id: string;
+    reference: string;
+    consultationFeeMinor: number;
+    feeCurrency: string;
+  } | null>(null);
 
   useEffect(() => {
     void api<{ departments: Department[] }>("/api/v1/departments").then((row) => {
@@ -75,13 +127,22 @@ export function BookingWizard() {
     });
   }
 
-  async function holdSlot() {
+  const selectedDepartment = departments.find((d) => d.id === departmentId);
+  const selectedDoctor = doctors.find((d) => d.id === doctorId);
+
+  function goTo(next: Step) {
+    setError(null);
+    setStep(next);
+  }
+
+  async function confirmAndHold() {
     if (!selected) return;
     setPending(true);
     setError(null);
     try {
       const created = await api<{
         id: string;
+        reference: string;
         consultationFeeMinor: number;
         feeCurrency: string;
       }>("/api/v1/appointments", {
@@ -93,21 +154,11 @@ export function BookingWizard() {
           startsAt: selected.startsAt,
           visitType,
           reason: reason || undefined,
+          symptoms: symptoms || undefined,
         }),
       });
-      const checkout = await api<{ checkoutUrl: string | null; provider?: string; form?: Record<string, string> }>(
-        "/api/v1/payments/checkout",
-        {
-          method: "POST",
-          body: JSON.stringify({ appointmentId: created.id, provider: "CASH" }),
-        },
-      );
-      if (checkout.checkoutUrl) {
-        window.location.href = checkout.checkoutUrl;
-        return;
-      }
-      router.push(`/appointments/${created.id}`);
-      router.refresh();
+      setHeldAppointment(created);
+      goTo("Payment");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Booking failed");
     } finally {
@@ -117,111 +168,281 @@ export function BookingWizard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 rounded-2xl border border-(--line) bg-white p-6 md:grid-cols-2">
-        <label className="text-sm">
-          Department
-          <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2">
-            {departments.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Doctor
-          <select
-            value={doctorId}
-            onChange={(event) => {
-              setDoctorId(event.target.value);
-              setSelected(null);
-              setNoAvailability(false);
-            }}
-            className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2"
-          >
-            <option value="">Let the engine recommend a doctor</option>
-            {doctors.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name} {row.specialization ? `· ${row.specialization}` : ""}
-              </option>
-            ))}
-          </select>
-          {doctorId ? null : <p className="mt-1 text-xs text-slate-500">Only doctors currently marked Available are shown.</p>}
-        </label>
-        <label className="text-sm">
-          Visit type
-          <select value={visitType} onChange={(event) => setVisitType(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2">
-            <option value="NEW">New</option>
-            <option value="FOLLOW_UP">Follow-up</option>
-            <option value="TELEHEALTH">Telehealth</option>
-            <option value="ROUTINE_CHECKUP">Routine checkup</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          Reason
-          <input value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" />
-        </label>
+      <div className="rounded-2xl border border-(--line) bg-white p-4">
+        <StepHeader current={step} />
       </div>
-      {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+      {error ? <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p> : null}
 
-      {doctorId ? (
-        <div className="rounded-2xl border border-(--line) bg-white p-6">
-          <h2 className="mb-3 font-semibold">Pick a date and time</h2>
-          <AvailabilityCalendar
-            doctorId={doctorId}
-            visitType={visitType}
-            onSelectSlot={handleCalendarSlot}
-            selectedSlot={selected}
-            onAvailabilityChecked={(hasAny) => setNoAvailability(!hasAny)}
-          />
-          {noAvailability ? (
-            <div className="mt-4">
-              <WaitlistJoinForm doctorId={doctorId} departmentId={departmentId} visitType={visitType} defaultDate={date} />
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <label className="block text-sm">
-            Date
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full max-w-xs rounded-lg border border-(--line) px-3 py-2" />
-          </label>
-          <button type="button" onClick={() => void loadRecommendations()} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
-            Show recommended times
-          </button>
-          <ul className="grid gap-3">
-            {recommendedSlots.map((slot) => (
-              <li key={`${slot.doctorId}-${slot.startsAt}`}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(slot)}
-                  className={`w-full rounded-xl border p-4 text-left ${selected?.startsAt === slot.startsAt && selected.doctorId === slot.doctorId ? "border-teal-700 bg-teal-50" : "border-(--line) bg-white"}`}
-                >
-                  <div className="font-medium">{formatWhen(slot.startsAt)}</div>
-                  <div className="text-sm text-slate-600">
-                    {slot.doctorName} · {slot.estimatedMinutes} min
-                    {slot.departmentName ? ` · ${slot.departmentName}` : ""}
-                  </div>
-                </button>
-              </li>
+      {step === "Department" ? (
+        <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+          <h2 className="font-semibold">Which department do you need?</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {departments.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => setDepartmentId(row.id)}
+                className={`rounded-xl border p-4 text-left ${departmentId === row.id ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
+              >
+                <div className="font-medium">{row.name}</div>
+                <div className="text-xs text-slate-500">{row.code}</div>
+              </button>
             ))}
-          </ul>
+          </div>
+          <button
+            type="button"
+            disabled={!departmentId}
+            onClick={() => goTo("Doctor")}
+            className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            Continue
+          </button>
         </div>
-      )}
-
-      {selected ? (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => void holdSlot()}
-          className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-        >
-          {pending ? "Holding slot…" : `Hold ${formatWhen(selected.startsAt)}`}
-        </button>
       ) : null}
-      <p className="text-xs text-slate-500">
-        The slot is held for 10 minutes. Checkout records desk payment so the visit can be confirmed in this environment.
-      </p>
+
+      {step === "Doctor" ? (
+        <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+          <h2 className="font-semibold">Choose a doctor</h2>
+          <p className="text-xs text-slate-500">Only doctors currently marked Available are shown.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDoctorId("");
+                setSelected(null);
+              }}
+              className={`rounded-xl border p-4 text-left ${doctorId === "" ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
+            >
+              <div className="font-medium">Let the engine recommend a doctor</div>
+              <div className="text-xs text-slate-500">We&apos;ll rank the next open slots for you.</div>
+            </button>
+            {doctors.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => {
+                  setDoctorId(row.id);
+                  setSelected(null);
+                }}
+                className={`rounded-xl border p-4 text-left ${doctorId === row.id ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
+              >
+                <div className="font-medium">{row.name}</div>
+                <div className="text-xs text-slate-500">{row.specialization ?? "General"}</div>
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => goTo("Department")} className="rounded-lg border border-(--line) px-4 py-2 text-sm">
+              Back
+            </button>
+            <button type="button" onClick={() => goTo("Visit type")} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
+              Continue
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === "Visit type" ? (
+        <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+          <h2 className="font-semibold">What kind of visit is this?</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {VISIT_TYPES.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setVisitType(option.id)}
+                className={`rounded-xl border p-4 text-left ${visitType === option.id ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
+              >
+                <div className="font-medium">{option.label}</div>
+                <div className="text-xs text-slate-500">{option.hint}</div>
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => goTo("Doctor")} className="rounded-lg border border-(--line) px-4 py-2 text-sm">
+              Back
+            </button>
+            <button type="button" onClick={() => goTo("Date & time")} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
+              Continue
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === "Date & time" ? (
+        <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+          <h2 className="font-semibold">Pick a date and time</h2>
+          {doctorId ? (
+            <>
+              <AvailabilityCalendar
+                doctorId={doctorId}
+                visitType={visitType}
+                onSelectSlot={handleCalendarSlot}
+                selectedSlot={selected}
+                onAvailabilityChecked={(hasAny) => setNoAvailability(!hasAny)}
+              />
+              {noAvailability ? (
+                <div className="mt-2">
+                  <WaitlistJoinForm doctorId={doctorId} departmentId={departmentId} visitType={visitType} defaultDate={date} />
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="space-y-4">
+              <label className="block text-sm">
+                Date
+                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full max-w-xs rounded-lg border border-(--line) px-3 py-2" />
+              </label>
+              <button type="button" onClick={() => void loadRecommendations()} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
+                Show recommended times
+              </button>
+              <ul className="grid gap-3">
+                {recommendedSlots.map((slot) => (
+                  <li key={`${slot.doctorId}-${slot.startsAt}`}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(slot)}
+                      className={`w-full rounded-xl border p-4 text-left ${selected?.startsAt === slot.startsAt && selected.doctorId === slot.doctorId ? "border-teal-700 bg-teal-50" : "border-(--line) bg-white"}`}
+                    >
+                      <div className="font-medium">{formatWhen(slot.startsAt)}</div>
+                      <div className="text-sm text-slate-600">
+                        {slot.doctorName} · {slot.estimatedMinutes} min
+                        {slot.departmentName ? ` · ${slot.departmentName}` : ""}
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => goTo("Visit type")} className="rounded-lg border border-(--line) px-4 py-2 text-sm">
+              Back
+            </button>
+            <button
+              type="button"
+              disabled={!selected}
+              onClick={() => goTo("Patient info")}
+              className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === "Patient info" ? (
+        <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+          <h2 className="font-semibold">Tell the doctor why you&apos;re coming in</h2>
+          <label className="block text-sm font-medium">
+            Reason for visit
+            <input
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="e.g. Persistent cough, annual checkup, medication refill"
+              className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2"
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Symptoms <span className="font-normal text-slate-500">(optional, helps the doctor prepare)</span>
+            <textarea
+              rows={4}
+              value={symptoms}
+              maxLength={2000}
+              onChange={(event) => setSymptoms(event.target.value)}
+              placeholder="Describe what you're experiencing, when it started, and its severity."
+              className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2"
+            />
+          </label>
+          <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
+            This information becomes part of your protected medical record and is visible only to the doctor treating
+            you and authorized clinic staff, in line with our HIPAA-aligned privacy policy.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => goTo("Date & time")} className="rounded-lg border border-(--line) px-4 py-2 text-sm">
+              Back
+            </button>
+            <button
+              type="button"
+              disabled={!reason.trim()}
+              onClick={() => goTo("Review")}
+              className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === "Review" && selected ? (
+        <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+          <h2 className="font-semibold">Review your appointment</h2>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-slate-500">Department</dt>
+              <dd className="font-medium">{selectedDepartment?.name ?? selected.departmentName}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Doctor</dt>
+              <dd className="font-medium">{selectedDoctor?.name ?? selected.doctorName}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Visit type</dt>
+              <dd className="font-medium">{VISIT_TYPES.find((v) => v.id === visitType)?.label ?? visitType}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">When</dt>
+              <dd className="font-medium">{formatWhen(selected.startsAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Duration</dt>
+              <dd className="font-medium">{selected.estimatedMinutes} minutes</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Reason</dt>
+              <dd className="font-medium">{reason || "—"}</dd>
+            </div>
+          </dl>
+          <p className="text-xs text-slate-500">
+            The slot will be held for 10 minutes while you complete payment. If you already have an active appointment
+            with this doctor today, we&apos;ll let you know instead of double-booking you.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => goTo("Patient info")} className="rounded-lg border border-(--line) px-4 py-2 text-sm">
+              Back
+            </button>
+            <button type="button" disabled={pending} onClick={() => void confirmAndHold()} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+              {pending ? "Holding slot…" : "Confirm & continue to payment"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === "Payment" && heldAppointment ? (
+        <div className="space-y-4">
+          <PaymentMethodPicker
+            appointmentId={heldAppointment.id}
+            amountMinor={heldAppointment.consultationFeeMinor}
+            currency={heldAppointment.feeCurrency}
+            onCashConfirmed={() => goTo("Confirmed")}
+          />
+          <p className="text-xs text-slate-500">Reference {heldAppointment.reference}. Your slot is held for 10 minutes.</p>
+        </div>
+      ) : null}
+
+      {step === "Confirmed" && heldAppointment ? (
+        <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+          <p className="text-3xl">✅</p>
+          <h2 className="text-xl font-semibold text-emerald-900">Appointment confirmed</h2>
+          <p className="text-sm text-emerald-800">
+            Reference <strong>{heldAppointment.reference}</strong> · {formatMoney(heldAppointment.consultationFeeMinor, heldAppointment.feeCurrency)}
+          </p>
+          <Link href={`/appointments/${heldAppointment.id}`} className="inline-block rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
+            View appointment
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

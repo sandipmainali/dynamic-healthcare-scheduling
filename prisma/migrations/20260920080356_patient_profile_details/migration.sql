@@ -1,0 +1,16 @@
+-- AlterTable
+ALTER TABLE "patients" ADD COLUMN     "address_line1" VARCHAR(200),
+ADD COLUMN     "address_line2" VARCHAR(200),
+ADD COLUMN     "allergies" TEXT,
+ADD COLUMN     "chronic_conditions" TEXT,
+ADD COLUMN     "city" VARCHAR(100),
+ADD COLUMN     "country" VARCHAR(100),
+ADD COLUMN     "current_medications" TEXT,
+ADD COLUMN     "emergency_contact_name" VARCHAR(150),
+ADD COLUMN     "emergency_contact_phone" VARCHAR(20),
+ADD COLUMN     "emergency_contact_relation" VARCHAR(60),
+ADD COLUMN     "insurance_policy_no" VARCHAR(80),
+ADD COLUMN     "insurance_provider" VARCHAR(150),
+ADD COLUMN     "postal_code" VARCHAR(20),
+ADD COLUMN     "profile_completed_at" TIMESTAMPTZ(6),
+ADD COLUMN     "state_province" VARCHAR(100);

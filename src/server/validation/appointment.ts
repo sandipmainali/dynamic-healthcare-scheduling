@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { localTimeSchema } from "@/src/server/validation/availability";
 
 export const createAppointmentSchema = z.object({
   doctorId: z.string().uuid(),
@@ -8,6 +9,7 @@ export const createAppointmentSchema = z.object({
   visitType: z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]),
   priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
   reason: z.string().trim().max(1000).optional(),
+  symptoms: z.string().trim().max(2000).optional(),
 });
 
 export type CreateAppointmentPayload = z.infer<typeof createAppointmentSchema>;
@@ -39,6 +41,20 @@ export const patientProfileSchema = z.object({
   dateOfBirth: z.string().date().optional(),
   gender: z.enum(["FEMALE", "MALE", "OTHER", "UNDISCLOSED"]).optional(),
   bloodGroup: z.string().max(8).optional(),
+  addressLine1: z.string().trim().max(200).optional(),
+  addressLine2: z.string().trim().max(200).optional(),
+  city: z.string().trim().max(100).optional(),
+  stateProvince: z.string().trim().max(100).optional(),
+  postalCode: z.string().trim().max(20).optional(),
+  country: z.string().trim().max(100).optional(),
+  emergencyContactName: z.string().trim().max(150).optional(),
+  emergencyContactPhone: z.string().trim().max(20).optional(),
+  emergencyContactRelation: z.string().trim().max(60).optional(),
+  allergies: z.string().trim().max(2000).optional(),
+  chronicConditions: z.string().trim().max(2000).optional(),
+  currentMedications: z.string().trim().max(2000).optional(),
+  insuranceProvider: z.string().trim().max(150).optional(),
+  insurancePolicyNo: z.string().trim().max(80).optional(),
 });
 
 export const cashConfirmSchema = z.object({
@@ -101,11 +117,6 @@ export const joinWaitlistSchema = z.object({
   priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
   reason: z.string().trim().max(500).optional(),
 });
-
-const localTimeSchema = z.string().regex(/^\d{2}:\d{2}$/).refine((value) => {
-  const [hours, minutes] = value.split(":").map(Number);
-  return hours <= 23 && minutes <= 59;
-}, "must be a valid 24-hour time");
 
 export const availabilityRuleSchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),

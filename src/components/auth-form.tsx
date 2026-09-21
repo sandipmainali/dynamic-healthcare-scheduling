@@ -7,7 +7,7 @@ import { createBrowserSupabase } from "@/src/lib/supabase/browser";
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const search = useSearchParams();
-  const next = search.get("next") ?? "/appointments";
+  const next = search.get("next") ?? "/dashboard";
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 

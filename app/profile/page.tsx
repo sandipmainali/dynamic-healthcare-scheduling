@@ -15,6 +15,20 @@ type Profile = {
     gender: "FEMALE" | "MALE" | "OTHER" | "UNDISCLOSED";
     bloodGroup: string | null;
     phoneE164: string | null;
+    addressLine1: string | null;
+    addressLine2: string | null;
+    city: string | null;
+    stateProvince: string | null;
+    postalCode: string | null;
+    country: string | null;
+    emergencyContactName: string | null;
+    emergencyContactPhone: string | null;
+    emergencyContactRelation: string | null;
+    allergies: string | null;
+    chronicConditions: string | null;
+    currentMedications: string | null;
+    insuranceProvider: string | null;
+    insurancePolicyNo: string | null;
   } | null;
 };
 

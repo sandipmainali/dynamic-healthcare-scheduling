@@ -3,14 +3,10 @@ import { requireDoctorContext } from "@/src/server/auth/require-user";
 import { prisma } from "@/src/server/db";
 import { DomainError } from "@/src/server/errors";
 import { jsonError, jsonOk, UUID_RE } from "@/src/server/http";
+import { wallTimeToDate } from "@/src/server/lib/wall-time";
 import { availabilityRuleSchema } from "@/src/server/validation/appointment";
 
 export const runtime = "nodejs";
-
-function toTime(value: string) {
-  const [hours, minutes] = value.split(":").map(Number);
-  return new Date(Date.UTC(1970, 0, 1, hours, minutes, 0));
-}
 
 export async function PUT(request: Request, context: { params: Promise<{ ruleId: string }> }) {
   try {
@@ -33,8 +29,8 @@ export async function PUT(request: Request, context: { params: Promise<{ ruleId:
       where: { id: ruleId },
       data: {
         dayOfWeek: parsed.data.dayOfWeek,
-        startLocalTime: toTime(parsed.data.startLocalTime),
-        endLocalTime: toTime(parsed.data.endLocalTime),
+        startLocalTime: wallTimeToDate(parsed.data.startLocalTime),
+        endLocalTime: wallTimeToDate(parsed.data.endLocalTime),
         effectiveFrom: new Date(parsed.data.effectiveFrom),
         effectiveTo: parsed.data.effectiveTo ? new Date(parsed.data.effectiveTo) : null,
         slotIntervalMinutes: parsed.data.slotIntervalMinutes,

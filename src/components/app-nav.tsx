@@ -33,6 +33,7 @@ export function AppNav({ email, displayName, roles }: Props) {
         <nav className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
           {isPatient ? (
             <>
+              <Link href="/dashboard">Dashboard</Link>
               <Link href="/book">Book</Link>
               <Link href="/appointments">Appointments</Link>
               <Link href="/waitlist">Waiting list</Link>

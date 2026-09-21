@@ -1,6 +1,15 @@
 import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { BookingConflictError, DomainError } from "@/src/server/errors";
+import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
 import { DEFAULT_VISIT_DURATIONS, DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
+
+/**
+ * Appointment statuses that represent a booking the patient still has to keep, attend, or pay
+ * for. Used to decide whether an existing row on the same day blocks a new booking; appointments
+ * that are finished or never happened (COMPLETED, CANCELLED, NO_SHOW, RESCHEDULED, EXPIRED) do
+ * not count.
+ */
+const ACTIVE_BOOKING_STATUSES: AppointmentStatus[] = ["HELD", "PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"];
 
 export type CreateBookingInput = {
   requestId: string;
@@ -11,6 +20,7 @@ export type CreateBookingInput = {
   estimatedMinutes?: number;
   visitType: VisitType;
   reason?: string;
+  symptoms?: string;
   priority?: AppointmentPriority;
   actorUserId?: string;
 };
@@ -86,6 +96,36 @@ export class BookingService {
           if (estimatedMinutes < 5 || estimatedMinutes > 240) throw new DomainError("Invalid duration");
           const endsAt = new Date(input.startsAt.getTime() + estimatedMinutes * 60_000);
 
+          // Industry-standard "one active visit per doctor per day" rule: a patient cannot hold a
+          // second active booking with the same doctor on the same calendar day (in the doctor's
+          // clinic timezone). This is enforced here, inside the same serialized transaction that
+          // already row-locks the doctor, so two concurrent requests can never both slip through.
+          // Past appointments that are COMPLETED, CANCELLED, NO_SHOW, RESCHEDULED, or EXPIRED do
+          // not count, so a patient is always free to book a genuinely new visit. Bookings that
+          // overlap the requested window are deliberately excluded here — those are caught more
+          // specifically below (schedule block) or by the DB exclusion constraint, which reports
+          // a `BookingConflictError` for the exact-slot-taken case.
+          const { start: dayStart, end: dayEnd } = localDayRangeInTimeZone(input.startsAt, doctor.consultationTimezone);
+          const sameDayBooking = await tx.appointment.findFirst({
+            where: {
+              patientId: input.patientId,
+              doctorId: input.doctorId,
+              status: { in: ACTIVE_BOOKING_STATUSES },
+              startsAt: { gte: dayStart, lt: dayEnd },
+              NOT: { AND: [{ startsAt: { lt: endsAt } }, { endsAt: { gt: input.startsAt } }] },
+            },
+            select: { id: true, publicReference: true, startsAt: true },
+            orderBy: { startsAt: "asc" },
+          });
+          if (sameDayBooking) {
+            throw new DomainError(
+              `You already have an appointment with this doctor on this day (${sameDayBooking.publicReference}). ` +
+                "Please reschedule or cancel it before booking another visit the same day.",
+              409,
+              "DUPLICATE_SAME_DAY_BOOKING",
+            );
+          }
+
           const blocked = await tx.scheduleBlock.findFirst({
             where: { doctorId: input.doctorId, startsAt: { lt: endsAt }, endsAt: { gt: input.startsAt } },
             select: { id: true },
@@ -119,6 +159,7 @@ export class BookingService {
               visitType: input.visitType,
               priority: input.priority ?? "ROUTINE",
               reason: input.reason,
+              intakeAnswers: input.symptoms ? { symptoms: input.symptoms } : undefined,
               consultationFeeMinor: fee?.amountMinor ?? 0,
               feeCurrency: fee?.currency ?? "NPR",
               status: "HELD",

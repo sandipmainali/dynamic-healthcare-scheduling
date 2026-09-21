@@ -42,4 +42,19 @@ describe.runIf(Boolean(process.env.DATABASE_URL))("BookingService", () => {
       BookingConflictError,
     );
   });
+
+  it("rejects a second active booking for the same patient and doctor on the same calendar day", async () => {
+    // The first `it` above already holds an appointment for ids.patient/ids.doctor at
+    // 2030-01-14T05:40Z. A different, non-overlapping time later the same local day must still
+    // be rejected — one active visit per doctor per day per patient.
+    await expect(
+      service.create({ ...input(), startsAt: new Date("2030-01-14T10:00:00.000Z"), estimatedMinutes: 20 }),
+    ).rejects.toMatchObject({ code: "DUPLICATE_SAME_DAY_BOOKING" });
+  });
+
+  it("still allows the same patient and doctor to book a different day", async () => {
+    const appointment = await service.create({ ...input(), startsAt: new Date("2030-01-15T05:40:00.000Z") });
+    expect(appointment.status).toBe("HELD");
+    await prisma.appointment.deleteMany({ where: { id: appointment.id } });
+  });
 });

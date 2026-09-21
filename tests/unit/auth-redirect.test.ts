@@ -7,7 +7,7 @@ describe("safeAuthRedirect", () => {
   });
 
   it("rejects external and protocol-relative URLs", () => {
-    expect(safeAuthRedirect("https://evil.example")).toBe("/appointments");
-    expect(safeAuthRedirect("//evil.example")).toBe("/appointments");
+    expect(safeAuthRedirect("https://evil.example")).toBe("/dashboard");
+    expect(safeAuthRedirect("//evil.example")).toBe("/dashboard");
   });
 });

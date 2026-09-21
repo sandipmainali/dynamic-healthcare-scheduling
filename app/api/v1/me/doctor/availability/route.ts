@@ -3,6 +3,7 @@ import { prisma } from "@/src/server/db";
 import { jsonError, jsonOk } from "@/src/server/http";
 import { requireDoctorContext } from "@/src/server/auth/require-user";
 import { availabilityRuleSchema } from "@/src/server/validation/appointment";
+import { wallTimeToDate } from "@/src/server/lib/wall-time";
 
 export const runtime = "nodejs";
 
@@ -24,16 +25,12 @@ export async function POST(request: Request) {
     const doctor = await requireDoctorContext();
     const parsed = availabilityRuleSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Invalid request", issues: parsed.error.flatten() }, { status: 400 });
-    const [startH, startM] = parsed.data.startLocalTime.split(":").map(Number);
-    const [endH, endM] = parsed.data.endLocalTime.split(":").map(Number);
-    const startLocalTime = new Date(Date.UTC(1970, 0, 1, startH, startM, 0));
-    const endLocalTime = new Date(Date.UTC(1970, 0, 1, endH, endM, 0));
     const rule = await prisma.availabilityRule.create({
       data: {
         doctorId: doctor.doctorId,
         dayOfWeek: parsed.data.dayOfWeek,
-        startLocalTime,
-        endLocalTime,
+        startLocalTime: wallTimeToDate(parsed.data.startLocalTime),
+        endLocalTime: wallTimeToDate(parsed.data.endLocalTime),
         effectiveFrom: new Date(parsed.data.effectiveFrom),
         effectiveTo: parsed.data.effectiveTo ? new Date(parsed.data.effectiveTo) : null,
         slotIntervalMinutes: parsed.data.slotIntervalMinutes,

@@ -2,6 +2,7 @@ import { getDay } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
 import type { PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { AvailabilityNotFoundError } from "@/src/server/errors";
+import { dateToWallTime } from "@/src/server/lib/wall-time";
 import { DEFAULT_VISIT_DURATIONS, DurationEstimator } from "@/src/server/services/duration-estimator";
 
 export type AvailableSlot = {
@@ -10,17 +11,6 @@ export type AvailableSlot = {
   estimatedMinutes: number;
   doctorId: string;
 };
-
-/**
- * Availability rules store a wall-clock time (e.g. "09:00") as a UTC epoch date
- * (1970-01-01T09:00:00.000Z) so the value is independent of any timezone. It must
- * therefore always be read back using UTC getters. Using date-fns `format()` here
- * previously read the value in the server process's local timezone, which silently
- * shifted every rule's start/end time whenever the server ran in a non-UTC timezone.
- */
-function toWallTime(date: Date): string {
-  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
 
 export class AvailabilityService {
   constructor(
@@ -81,8 +71,8 @@ export class AvailabilityService {
     );
     const slots: AvailableSlot[] = [];
     for (const rule of rules) {
-      const start = toWallTime(rule.startLocalTime);
-      const end = toWallTime(rule.endLocalTime);
+      const start = dateToWallTime(rule.startLocalTime);
+      const end = dateToWallTime(rule.endLocalTime);
       const ruleEnd = fromZonedTime(`${localDate}T${end}:00`, doctor.consultationTimezone);
       for (
         let cursor = fromZonedTime(`${localDate}T${start}:00`, doctor.consultationTimezone);

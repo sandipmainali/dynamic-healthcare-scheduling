@@ -23,7 +23,7 @@ export default async function AppointmentsPage() {
       </div>
       <ul className="space-y-3">
         {appointments.map((row) => (
-          <li key={row.id} className="rounded-2xl border border-[var(--line)] bg-white p-5">
+          <li key={row.id} className="rounded-2xl border border-(--line) bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-medium">{row.department.name}</div>

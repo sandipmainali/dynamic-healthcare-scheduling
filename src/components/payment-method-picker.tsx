@@ -1,0 +1,137 @@
+"use client";
+
+import { useState } from "react";
+import { api, formatMoney } from "@/src/lib/api";
+
+type CheckoutResult = {
+  checkoutUrl: string | null;
+  paymentId?: string;
+  provider?: "STRIPE" | "ESEWA" | "CASH";
+  appointmentStatus?: string;
+  form?: Record<string, string>;
+  instructions?: string;
+};
+
+type Provider = "STRIPE" | "ESEWA" | "CASH";
+
+const PROVIDERS: { id: Provider; label: string; blurb: string }[] = [
+  { id: "STRIPE", label: "Card (Stripe)", blurb: "Pay securely by debit or credit card." },
+  { id: "ESEWA", label: "eSewa", blurb: "Redirect to eSewa to pay from your wallet." },
+  { id: "CASH", label: "Pay at the clinic", blurb: "Reserve now, settle the bill at the reception desk." },
+];
+
+/**
+ * Submits a same-origin auto-posting HTML form to the eSewa payment gateway. eSewa's classic
+ * signed-form flow requires a real browser form POST (not a fetch redirect), so we build one on
+ * the fly, mirroring the payload `PaymentService.createEsewaCheckout` already signs server-side.
+ */
+function submitEsewaForm(actionUrl: string, fields: Record<string, string>) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = actionUrl;
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
+/**
+ * Payment step used both by the booking wizard (first payment for a freshly held appointment) and
+ * the appointment detail page (retrying payment on a HELD/PENDING_PAYMENT appointment). Lets the
+ * patient pick a provider, then hands off to the right redirect flow.
+ */
+export function PaymentMethodPicker({
+  appointmentId,
+  amountMinor,
+  currency,
+  onCashConfirmed,
+}: {
+  appointmentId: string;
+  amountMinor: number;
+  currency: string;
+  onCashConfirmed?: () => void;
+}) {
+  const [provider, setProvider] = useState<Provider>("STRIPE");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cashInstructions, setCashInstructions] = useState<string | null>(null);
+
+  async function pay() {
+    setPending(true);
+    setError(null);
+    try {
+      const result = await api<CheckoutResult>("/api/v1/payments/checkout", {
+        method: "POST",
+        body: JSON.stringify({ appointmentId, provider }),
+      });
+      if (result.provider === "ESEWA" && result.checkoutUrl && result.form) {
+        submitEsewaForm(result.checkoutUrl, result.form);
+        return;
+      }
+      if (result.checkoutUrl) {
+        window.location.href = result.checkoutUrl;
+        return;
+      }
+      // CASH (or a zero-fee visit already auto-confirmed server-side): nothing to redirect to.
+      setCashInstructions(result.instructions ?? "Your visit is reserved. Please settle the fee at the reception desk.");
+      onCashConfirmed?.();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Payment could not be started");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (cashInstructions) {
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
+        <p className="font-semibold">Booking reserved</p>
+        <p className="mt-1">{cashInstructions}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Payment</h2>
+        <span className="text-lg font-semibold text-teal-800">{formatMoney(amountMinor, currency)}</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {PROVIDERS.map((option) => (
+          <label
+            key={option.id}
+            className={`cursor-pointer rounded-xl border p-3 text-sm transition ${
+              provider === option.id ? "border-teal-700 bg-teal-50" : "border-(--line) bg-white"
+            }`}
+          >
+            <input
+              type="radio"
+              name="payment-provider"
+              className="sr-only"
+              checked={provider === option.id}
+              onChange={() => setProvider(option.id)}
+            />
+            <div className="font-medium">{option.label}</div>
+            <div className="mt-1 text-xs text-slate-500">{option.blurb}</div>
+          </label>
+        ))}
+      </div>
+      {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => void pay()}
+        className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+      >
+        {pending ? "Redirecting…" : provider === "CASH" ? "Reserve & pay at clinic" : `Pay ${formatMoney(amountMinor, currency)}`}
+      </button>
+      <p className="text-xs text-slate-500">Your card details are handled entirely by Stripe; this clinic never stores them.</p>
+    </div>
+  );
+}
