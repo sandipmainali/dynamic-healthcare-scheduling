@@ -8,7 +8,7 @@ function StatCard({ label, value, href }: { label: string; value: number; href: 
   return (
     <Link href={href} className="rounded-2xl border border-(--line) bg-white p-5 transition hover:border-teal-700">
       <div className="text-2xl font-semibold text-slate-900">{value}</div>
-      <div className="text-sm text-slate-500">{label}</div>
+      <div className="text-sm text-slate-600">{label}</div>
     </Link>
   );
 }
@@ -24,7 +24,7 @@ export default async function PatientDashboardPage() {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const endOfToday = new Date(startOfToday.getTime() + 24 * 3600_000);
 
-  const [upcomingCount, completedCount, pendingPaymentCount, unreadCount, todaysAppointment, recentNotifications] = await Promise.all([
+  const [upcomingCount, completedCount, pendingPaymentCount, unreadCount, todaysAppointment, recentNotifications, sharedNotesCount] = await Promise.all([
     prisma.appointment.count({
       where: { patientId: ctx.patientId, status: { in: ["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"] }, startsAt: { gte: now } },
     }),
@@ -41,6 +41,7 @@ export default async function PatientDashboardPage() {
       orderBy: { startsAt: "asc" },
     }),
     prisma.notification.findMany({ where: { userId: ctx.user.id }, orderBy: { createdAt: "desc" }, take: 3 }),
+    prisma.consultationNote.count({ where: { patientId: ctx.patientId, status: "FINALIZED" } }),
   ]);
 
   return (
@@ -55,10 +56,11 @@ export default async function PatientDashboardPage() {
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="Upcoming visits" value={upcomingCount} href="/appointments" />
         <StatCard label="Completed visits" value={completedCount} href="/appointments" />
         <StatCard label="Awaiting payment" value={pendingPaymentCount} href="/appointments" />
+        <StatCard label="Visit notes" value={sharedNotesCount} href="/consultations" />
         <StatCard label="Unread alerts" value={unreadCount} href="/notifications" />
       </div>
 

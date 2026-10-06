@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/src/lib/api";
 import { StatusBadge } from "@/src/components/status-badge";
@@ -53,7 +54,6 @@ export function DoctorQueue({
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState("");
   const [transferTargetId, setTransferTargetId] = useState<string | null>(null);
   const [transferForm, setTransferForm] = useState({ departmentId: "", reason: "" });
   const [transferMessage, setTransferMessage] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function DoctorQueue({
     try {
       await api(`/api/v1/me/doctor/appointments/${appointmentId}/consult`, {
         method: "PATCH",
-        body: JSON.stringify({ action, note: note || undefined }),
+        body: JSON.stringify({ action }),
       });
       router.refresh();
     } catch (cause) {
@@ -109,10 +109,6 @@ export function DoctorQueue({
     <div className="space-y-4">
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}
       {transferMessage ? <p role="status" className="text-sm text-teal-800">{transferMessage}</p> : null}
-      <label className="block text-sm">
-        Consultation note (applied to next Start/Complete)
-        <textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2" rows={2} />
-      </label>
       <ol className="space-y-3">
         {appointments.map((row, index) => (
           <li key={row.id} className="rounded-2xl border border-(--line) bg-white p-5">
@@ -129,7 +125,7 @@ export function DoctorQueue({
                     {row.departmentName} · {row.visitType.replaceAll("_", " ").toLowerCase()} ·{" "}
                     {new Date(row.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · est. ~{row.estimatedMinutes} min
                   </div>
-                  <div className="mt-1 text-xs text-slate-400">{row.reference}</div>
+                  <div className="mt-1 text-xs text-slate-600">{row.reference}</div>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -159,6 +155,7 @@ export function DoctorQueue({
                   Start consultation
                 </button>
               )}
+              {row.status === "IN_CONSULTATION" ? (<Link href={`/doctor/consultations/${row.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-teal-800 px-3 py-1.5 text-sm font-medium text-teal-900">Add / edit note</Link>) : null}
               {TRANSFERABLE_STATUSES.has(row.status) ? (
                 <button
                   type="button"

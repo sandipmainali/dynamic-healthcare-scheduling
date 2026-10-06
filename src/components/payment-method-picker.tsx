@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, formatMoney } from "@/src/lib/api";
+import { StripeCardPayment } from "@/src/components/stripe-card-payment";
 
 type CheckoutResult = {
   checkoutUrl: string | null;
-  paymentId?: string;
   provider?: "STRIPE" | "ESEWA" | "CASH";
+  clientSecret?: string | null;
   appointmentStatus?: string;
   form?: Record<string, string>;
   instructions?: string;
@@ -57,9 +59,12 @@ export function PaymentMethodPicker({
   onCashConfirmed?: () => void;
 }) {
   const [provider, setProvider] = useState<Provider>("STRIPE");
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cashInstructions, setCashInstructions] = useState<string | null>(null);
+  const [stripeClientSecret, setStripeClientSecret] = useState<string | null>(null);
+  const checkoutIdempotencyKey = useRef<string | null>(null);
 
   async function pay() {
     setPending(true);
@@ -67,10 +72,22 @@ export function PaymentMethodPicker({
     try {
       const result = await api<CheckoutResult>("/api/v1/payments/checkout", {
         method: "POST",
+        // Retain the key across a transport retry, so a lost response cannot create a second
+        // Checkout Session (or charge) for the same patient action.
+        headers: { "idempotency-key": (checkoutIdempotencyKey.current ??= crypto.randomUUID()) },
         body: JSON.stringify({ appointmentId, provider }),
       });
       if (result.provider === "ESEWA" && result.checkoutUrl && result.form) {
         submitEsewaForm(result.checkoutUrl, result.form);
+        return;
+      }
+      if (result.provider === "STRIPE" && result.clientSecret) {
+        setStripeClientSecret(result.clientSecret);
+        return;
+      }
+      if (result.provider === "STRIPE" && result.appointmentStatus === "CONFIRMED") {
+        router.push(`/appointments/${appointmentId}?checkout=success`);
+        router.refresh();
         return;
       }
       if (result.checkoutUrl) {
@@ -96,6 +113,21 @@ export function PaymentMethodPicker({
     );
   }
 
+  if (stripeClientSecret) {
+    return (
+      <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Card payment</h2>
+            <p className="mt-1 text-sm text-slate-600">Enter your payment details securely below.</p>
+          </div>
+          <span className="text-lg font-semibold text-teal-800">{formatMoney(amountMinor, currency)}</span>
+        </div>
+        <StripeCardPayment appointmentId={appointmentId} clientSecret={stripeClientSecret} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
       <div className="flex items-center justify-between">
@@ -115,7 +147,11 @@ export function PaymentMethodPicker({
               name="payment-provider"
               className="sr-only"
               checked={provider === option.id}
-              onChange={() => setProvider(option.id)}
+              onChange={() => {
+                checkoutIdempotencyKey.current = null;
+                setStripeClientSecret(null);
+                setProvider(option.id);
+              }}
             />
             <div className="font-medium">{option.label}</div>
             <div className="mt-1 text-xs text-slate-500">{option.blurb}</div>
@@ -129,7 +165,7 @@ export function PaymentMethodPicker({
         onClick={() => void pay()}
         className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
       >
-        {pending ? "Redirecting…" : provider === "CASH" ? "Reserve & pay at clinic" : `Pay ${formatMoney(amountMinor, currency)}`}
+        {pending ? "Preparing payment…" : provider === "CASH" ? "Reserve & pay at clinic" : provider === "STRIPE" ? "Continue to secure card payment" : `Pay ${formatMoney(amountMinor, currency)}`}
       </button>
       <p className="text-xs text-slate-500">Your card details are handled entirely by Stripe; this clinic never stores them.</p>
     </div>

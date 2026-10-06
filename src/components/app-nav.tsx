@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/src/lib/supabase/browser";
 
@@ -12,6 +13,7 @@ type Props = {
 
 export function AppNav({ email, displayName, roles }: Props) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const isPatient = roles.includes("PATIENT");
   const isDoctor = roles.includes("DOCTOR");
   const isReception = roles.includes("RECEPTIONIST") || roles.includes("ADMIN") || roles.includes("SUPERADMIN");
@@ -24,27 +26,40 @@ export function AppNav({ email, displayName, roles }: Props) {
     router.refresh();
   }
 
+  const link = "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-slate-800 hover:bg-teal-50 hover:text-teal-900";
+
   return (
     <header className="border-b border-(--line) bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-        <Link href="/" className="font-semibold tracking-tight text-teal-800">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+        <Link href="/" className="inline-flex min-h-11 items-center font-semibold tracking-tight text-teal-800">
           Himalaya Clinic
         </Link>
-        <nav className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center rounded-lg border border-slate-400 px-3 text-sm font-semibold text-slate-900 md:hidden"
+          aria-expanded={open}
+          aria-controls="primary-nav"
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? "Close menu" : "Menu"}
+        </button>
+        <nav id="primary-nav" aria-label="Primary" className={`${open ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:flex-wrap md:items-center`}>
           {isPatient ? (
             <>
-              <Link href="/dashboard">Dashboard</Link>
-              <Link href="/book">Book</Link>
-              <Link href="/appointments">Appointments</Link>
-              <Link href="/waitlist">Waiting list</Link>
-              <Link href="/notifications">Alerts</Link>
+              <Link className={link} href="/dashboard">Dashboard</Link>
+              <Link className={link} href="/book">Book</Link>
+              <Link className={link} href="/appointments">Appointments</Link>
+              <Link className={link} href="/consultations">Visit notes</Link>
+              <Link className={link} href="/waitlist">Waiting list</Link>
+              <Link className={link} href="/notifications">Alerts</Link>
             </>
           ) : null}
-          {isDoctor ? <Link href="/doctor">Doctor board</Link> : null}
-          {isReception ? <Link href="/reception">Reception</Link> : null}
-          {isAdmin ? <Link href="/admin">Admin</Link> : null}
-          <Link href="/profile">{displayName ?? email}</Link>
-          <button type="button" onClick={() => void signOut()} className="text-teal-800">
+          {isDoctor ? <Link className={link} href="/doctor">Doctor board</Link> : null}
+          {isReception ? <Link className={link} href="/reception">Reception</Link> : null}
+          {isAdmin ? <Link className={link} href="/admin">Admin</Link> : null}
+          <Link className={link} href="/profile">{displayName ?? email}</Link>
+          <button type="button" onClick={() => void signOut()} className={`${link} text-left text-teal-900`}>
             Sign out
           </button>
         </nav>

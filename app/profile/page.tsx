@@ -52,7 +52,7 @@ export default function ProfilePage() {
     }).catch((error: Error) => setMessage(error.message));
   }, []);
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     setMessage("Saving...");
     const response = await fetch("/api/v1/me/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ displayName: form.displayName, ...(isDoctor ? { licenseNo: form.licenseNo, education: form.education || undefined, specialization: form.specialization || undefined, experienceYears: form.experienceYears ? Number(form.experienceYears) : undefined, consultationTimezone: form.consultationTimezone, defaultDurationMinutes: Number(form.defaultDurationMinutes) } : {}) }) });

@@ -8,7 +8,7 @@ export default async function ClinicLayout({ children }: { children: React.React
   return (
     <div className="min-h-full">
       <AppNav email={ctx.user.email} displayName={ctx.user.displayName} roles={ctx.roleCodes} />
-      <div className="mx-auto max-w-6xl px-6 py-8">{children}</div>
+      <main id="main-content" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   );
 }

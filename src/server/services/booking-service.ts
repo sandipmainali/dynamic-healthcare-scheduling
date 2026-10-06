@@ -201,7 +201,9 @@ export class BookingService {
   async expireHolds() {
     const now = this.clock();
     const held = await this.db.appointment.findMany({
-      where: { status: "HELD", holdExpiresAt: { lt: now } },
+      // Checkout must not turn a ten-minute reservation into an indefinite slot lock.
+      // `holdExpiresAt` is deliberately retained while the appointment is awaiting payment.
+      where: { status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
       select: { id: true, status: true },
     });
     for (const row of held) {
@@ -211,7 +213,7 @@ export class BookingService {
           data: { status: AppointmentStatus.EXPIRED, version: { increment: 1 } },
         });
         await tx.appointmentStatusHistory.create({
-          data: { appointmentId: row.id, fromStatus: "HELD", toStatus: "EXPIRED", actorType: "SYSTEM", reason: "Hold timeout" },
+          data: { appointmentId: row.id, fromStatus: row.status, toStatus: "EXPIRED", actorType: "SYSTEM", reason: "Payment hold timeout" },
         });
       });
     }
@@ -251,43 +253,59 @@ export class BookingService {
       });
       if (existing.status === "PAID") return existing.appointment;
       if (existing.status !== "PENDING" && existing.status !== "AUTHORIZED") {
-        throw new DomainError("Payment cannot be settled from its current state");
+        // A checkout can settle immediately after its local hold expires. Preserve the financial
+        // fact as PAID, but never resurrect an expired/cancelled clinical appointment.
+        if (existing.status !== "VOIDED") throw new DomainError("Payment cannot be settled from its current state");
       }
       const payment = await tx.payment.update({
         where: { id: paymentId },
         data: { status: "PAID", paidAt: this.clock() },
         include: { appointment: { include: { patient: true } } },
       });
-      const appointment = await tx.appointment.update({
-        where: { id: payment.appointmentId },
-        data: { status: AppointmentStatus.CONFIRMED, holdExpiresAt: null, version: { increment: 1 } },
-      });
-      await tx.appointmentStatusHistory.create({
-        data: {
-          appointmentId: appointment.id,
-          fromStatus: "PENDING_PAYMENT",
-          toStatus: "CONFIRMED",
-          actorUserId,
-          actorType: actorUserId ? "USER" : "SYSTEM",
-        },
-      });
-      const queueDate = new Date(appointment.startsAt.toISOString().slice(0, 10));
-      await tx.queueEntry.upsert({
-        where: { appointmentId: appointment.id },
-        update: { priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()) },
-        create: {
-          appointmentId: appointment.id,
-          queueDate,
-          priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()),
-        },
-      });
+      const canConfirm = payment.appointment.status === "PENDING_PAYMENT" || payment.appointment.status === "HELD";
+      const appointment = canConfirm
+        ? await tx.appointment.update({
+            where: { id: payment.appointmentId },
+            data: { status: AppointmentStatus.CONFIRMED, holdExpiresAt: null, version: { increment: 1 } },
+          })
+        : payment.appointment;
+      if (canConfirm) {
+        await tx.appointmentStatusHistory.create({
+          data: {
+            appointmentId: appointment.id,
+            fromStatus: payment.appointment.status,
+            toStatus: "CONFIRMED",
+            actorUserId,
+            actorType: actorUserId ? "USER" : "SYSTEM",
+          },
+        });
+        const queueDate = new Date(appointment.startsAt.toISOString().slice(0, 10));
+        await tx.queueEntry.upsert({
+          where: { appointmentId: appointment.id },
+          update: { priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()) },
+          create: {
+            appointmentId: appointment.id,
+            queueDate,
+            priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()),
+          },
+        });
+      } else {
+        await tx.auditLog.create({
+          data: {
+            action: "payment.settled_after_appointment_closed",
+            entityType: "payment",
+            entityId: payment.id,
+            after: { appointmentId: appointment.id, appointmentStatus: appointment.status, paymentStatus: "PAID" },
+          },
+        });
+      }
       if (payment.appointment.patient.userId) {
         await tx.notification.create({
           data: {
             userId: payment.appointment.patient.userId,
             channel: "IN_APP",
-            templateKey: "appointment-confirmed",
-            payload: { appointmentId: appointment.id, startsAt: appointment.startsAt.toISOString() },
+            templateKey: canConfirm ? "appointment-confirmed" : "payment-received-appointment-not-confirmed",
+            payload: { appointmentId: appointment.id, startsAt: appointment.startsAt.toISOString(), appointmentStatus: appointment.status },
             outbox: { create: { topic: "notification.send", payload: { appointmentId: appointment.id } } },
           },
         });

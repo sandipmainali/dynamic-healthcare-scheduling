@@ -7,9 +7,9 @@ import { api } from "@/src/lib/api";
 const STATUSES = ["AVAILABLE", "BUSY", "EMERGENCY", "UNAVAILABLE"] as const;
 
 const toneByStatus: Record<(typeof STATUSES)[number], string> = {
-  AVAILABLE: "bg-emerald-600 text-white",
-  BUSY: "bg-amber-500 text-white",
-  EMERGENCY: "bg-rose-600 text-white",
+  AVAILABLE: "bg-emerald-700 text-white",
+  BUSY: "bg-amber-700 text-white",
+  EMERGENCY: "bg-rose-700 text-white",
   UNAVAILABLE: "bg-slate-600 text-white",
 };
 

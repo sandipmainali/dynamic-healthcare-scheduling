@@ -13,6 +13,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
     const body = await request.json() as { status?: "ACTIVE" | "SUSPENDED" | "DISABLED"; departmentId?: string };
     const status = body.status;
     if (!status) throw new DomainError("status is required");
+    if (userId === actor.user.id) throw new DomainError("You cannot change your own access", 403);
     const target = await prisma.user.findUnique({ where: { id: userId }, include: { roles: { include: { role: true } } } });
     if (!target) throw new DomainError("User not found", 404);
     if (target.roles.some((r) => r.role.code === "SUPERADMIN") && !actor.roleCodes.includes("SUPERADMIN")) throw new DomainError("Only a super-admin can manage super-admins", 403);
@@ -20,6 +21,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
     const doctor = isDoctor ? await prisma.doctor.findUnique({ where: { userId }, include: { departments: true } }) : null;
     if (status === "ACTIVE" && isDoctor && (!doctor || !doctor.licenseNo || (!doctor.departments.length && !body.departmentId))) {
       throw new DomainError("Doctor profile, license number, and department assignment are required before activation", 409);
+    }
+    if (status === "ACTIVE" && doctor && !doctor.active) {
+      throw new DomainError("This doctor was deactivated. Reactivate them from the Doctors page.", 409);
     }
     if (body.departmentId) {
       if (!doctor) throw new DomainError("A doctor profile is required for department assignment", 409);

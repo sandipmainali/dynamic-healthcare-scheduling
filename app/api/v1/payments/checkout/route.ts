@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/server/db";
-import { jsonError, jsonOk } from "@/src/server/http";
+import { jsonError, jsonOk, requireUuidHeader } from "@/src/server/http";
 import { requirePatientContext } from "@/src/server/auth/require-patient";
 import { checkoutSchema } from "@/src/server/validation/appointment";
 import { PaymentService } from "@/src/server/services/payment-service";
@@ -15,10 +15,12 @@ export async function POST(request: Request) {
     const patient = await requirePatientContext();
     const appointment = await prisma.appointment.findUnique({ where: { id: parsed.data.appointmentId } });
     if (!appointment || appointment.patientId !== patient.patientId) throw new DomainError("Appointment not found", 404);
+    const idempotencyKey = requireUuidHeader(request, "idempotency-key");
     const result = await new PaymentService(prisma).createCheckout(
       appointment.id,
       patient.user.id,
       parsed.data.provider,
+      idempotencyKey,
     );
     return jsonOk(result);
   } catch (error) {

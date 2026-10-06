@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { createHmac, randomUUID } from "node:crypto";
-import type { PrismaClient } from "@/src/generated/prisma/client";
+import type { Payment, PrismaClient } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
 import { BookingService } from "@/src/server/services/booking-service";
 
@@ -21,13 +21,18 @@ export class PaymentService {
     return new Stripe(key);
   }
 
-  async createCheckout(appointmentId: string, patientUserId: string, provider: "STRIPE" | "ESEWA" | "CASH") {
+  async createCheckout(
+    appointmentId: string,
+    patientUserId: string,
+    provider: "STRIPE" | "ESEWA" | "CASH",
+    idempotencyKey: string = randomUUID(),
+  ) {
     if (provider === "ESEWA") return this.createEsewaCheckout(appointmentId, patientUserId);
-    if (provider === "CASH") return this.createCashHold(appointmentId, patientUserId);
-    return this.createStripeCheckout(appointmentId, patientUserId);
+    if (provider === "CASH") return this.createCashHold(appointmentId);
+    return this.createStripeCheckout(appointmentId, patientUserId, idempotencyKey);
   }
 
-  async createCashHold(appointmentId: string, patientUserId: string) {
+  async createCashHold(appointmentId: string) {
     const appointment = await this.db.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
     if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
       throw new DomainError("Appointment is not awaiting payment");
@@ -119,7 +124,33 @@ export class PaymentService {
     return { appointmentId: appointment.id, status: appointment.status };
   }
 
-  async createStripeCheckout(appointmentId: string, patientUserId: string) {
+  private appUrl() {
+    const value = process.env.NEXT_PUBLIC_APP_URL;
+    if (!value) throw new DomainError("Application URL is not configured", 503, "PAYMENTS_DISABLED");
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("HTTPS is required");
+      return url.origin;
+    } catch {
+      throw new DomainError("Application URL is invalid", 503, "PAYMENTS_DISABLED");
+    }
+  }
+
+  private async existingStripeCheckout(payment: Payment) {
+    if (payment.status === "PAID") {
+      return { clientSecret: null, provider: "STRIPE" as const, appointmentStatus: "CONFIRMED" };
+    }
+    if (!payment.providerReference.startsWith("cs_")) {
+      throw new DomainError("Checkout is being prepared. Please retry shortly.", 409, "PAYMENT_INITIALIZING");
+    }
+    const session = await this.stripe().checkout.sessions.retrieve(payment.providerReference);
+    if (!session.client_secret || session.status !== "open") {
+      throw new DomainError("This payment attempt is no longer available. Please start a new payment attempt.", 409, "PAYMENT_RETRY_REQUIRED");
+    }
+    return { clientSecret: session.client_secret, provider: "STRIPE" as const };
+  }
+
+  async createStripeCheckout(appointmentId: string, patientUserId: string, idempotencyKey: string) {
     if (!this.stripeConfigured()) {
       throw new DomainError("Stripe is not configured", 503, "PAYMENTS_DISABLED");
     }
@@ -147,51 +178,152 @@ export class PaymentService {
       const confirmed = await this.booking.confirmPaidAppointment(payment.id, patientUserId);
       return { checkoutUrl: null, paymentId: payment.id, sessionId: null, appointmentStatus: confirmed.status };
     }
-    const idempotencyKey = randomUUID();
-    const session = await this.stripe().checkout.sessions.create({
-      mode: "payment",
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/appointments/${appointment.id}?paid=1`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/appointments/${appointment.id}?paid=0`,
-      client_reference_id: appointment.id,
-      metadata: { appointmentId: appointment.id, patientUserId },
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: appointment.feeCurrency.toLowerCase(),
-            unit_amount: amount,
-            product_data: {
-              name: `${appointment.department.name} visit with ${appointment.doctor.user.displayName ?? "Doctor"}`,
-            },
-          },
-        },
-      ],
-    });
+    const replay = await this.db.payment.findUnique({ where: { idempotencyKey } });
+    if (replay) {
+      if (replay.appointmentId !== appointment.id || replay.provider !== "STRIPE") {
+        throw new DomainError("Idempotency key was already used for another payment", 409, "IDEMPOTENCY_KEY_REUSED");
+      }
+      return this.existingStripeCheckout(replay);
+    }
+    const appUrl = this.appUrl();
+
+    // Persist a local payment intent before calling Stripe. If the browser retries the same
+    // request, the idempotency key yields the same Checkout Session rather than another charge.
     const payment = await this.db.payment.create({
       data: {
         appointmentId: appointment.id,
         provider: "STRIPE",
-        providerReference: session.id,
+        providerReference: `checkout-pending-${idempotencyKey}`,
         status: "PENDING",
         amountMinor: amount,
         currency: appointment.feeCurrency,
         idempotencyKey,
-        providerPayload: { sessionId: session.id },
+        providerPayload: { state: "CREATING" },
       },
     });
     await this.booking.markPendingPayment(appointment.id, payment.id);
-    return { checkoutUrl: session.url, paymentId: payment.id, sessionId: session.id };
+
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await this.stripe().checkout.sessions.create(
+        {
+          mode: "payment",
+          // Checkout Sessions Elements mode gives the patient Stripe's Payment Element without
+          // exposing a client-controlled amount or implementing card inputs ourselves.
+          ui_mode: "elements",
+          return_url: `${appUrl}/appointments/${appointment.id}?checkout=success`,
+          client_reference_id: appointment.id,
+          // Keep PHI out of Stripe metadata. The opaque payment ID links the signed Stripe event
+          // to our own ledger without exposing a patient ID, symptoms, or clinical reason.
+          metadata: { appointmentId: appointment.id, paymentId: payment.id },
+          payment_intent_data: { metadata: { appointmentId: appointment.id, paymentId: payment.id } },
+          // eSewa and cash are deliberately handled by their own provider flows. The Card option
+          // mounts only Stripe's card-capable Payment Element.
+          payment_method_types: ["card"],
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: appointment.feeCurrency.toLowerCase(),
+                unit_amount: amount,
+                product_data: {
+                  name: `${appointment.department.name} consultation`,
+                },
+              },
+            },
+          ],
+        },
+        { idempotencyKey: payment.id },
+      );
+    } catch (error) {
+      await this.db.payment.update({ where: { id: payment.id }, data: { status: "FAILED", providerPayload: { state: "CREATE_FAILED" } } });
+      throw error;
+    }
+    if (!session.client_secret) throw new DomainError("Stripe did not return a Checkout client secret", 502, "PAYMENT_PROVIDER_ERROR");
+    await this.db.payment.update({
+      where: { id: payment.id },
+      data: { providerReference: session.id, providerPayload: { sessionId: session.id } },
+    });
+    // A Checkout Session client secret is intentionally client-safe. Stripe.js needs it to mount
+    // the Payment Element; the database amount and all appointment authorization remain server-side.
+    return { clientSecret: session.client_secret, provider: "STRIPE" as const };
   }
 
   async handleStripeWebhook(rawBody: string, signature: string) {
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
     if (!secret) throw new DomainError("Stripe webhook secret is not configured", 503);
-    const event = this.stripe().webhooks.constructEvent(rawBody, signature, secret);
-    if (event.type !== "checkout.session.completed") return { ignored: true, type: event.type };
+    let event: Stripe.Event;
+    try {
+      event = this.stripe().webhooks.constructEvent(rawBody, signature, secret);
+    } catch {
+      throw new DomainError("Invalid Stripe webhook signature", 400, "INVALID_WEBHOOK_SIGNATURE");
+    }
     const session = event.data.object as Stripe.Checkout.Session;
-    const payment = await this.db.payment.findUnique({ where: { providerReference: session.id } });
+    if (event.type === "checkout.session.async_payment_failed") {
+      const failedPayment = await this.findStripePayment(session);
+      if (failedPayment && failedPayment.status === "PENDING") {
+        await this.db.payment.update({ where: { id: failedPayment.id }, data: { status: "FAILED", providerPayload: { sessionId: session.id, state: "ASYNC_PAYMENT_FAILED" } } });
+      }
+      return { ignored: true, type: event.type };
+    }
+    if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
+      return { ignored: true, type: event.type };
+    }
+    // A completed Checkout Session can still be unpaid for delayed payment methods. The webhook
+    // is authoritative, but we confirm an appointment only after Stripe reports settled funds.
+    if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
+      return { pending: true, type: event.type, paymentStatus: session.payment_status };
+    }
+    const payment = await this.findStripePayment(session);
     if (!payment) throw new DomainError("Payment row missing for Stripe session", 404);
+    if (
+      session.amount_total !== payment.amountMinor ||
+      session.currency?.toUpperCase() !== payment.currency ||
+      session.client_reference_id !== payment.appointmentId
+    ) {
+      throw new DomainError("Stripe payment details do not match the appointment", 409, "PAYMENT_MISMATCH");
+    }
     const appointment = await this.booking.confirmPaidAppointment(payment.id);
     return { appointmentId: appointment.id, status: appointment.status };
+  }
+
+  /**
+   * Checkout Sessions live longer than the clinic's reservation. Close open sessions before
+   * releasing a slot so a patient is not charged for a time that can no longer be confirmed.
+   * A settlement race is still recorded and routed to reconciliation by BookingService.
+   */
+  async expireStaleStripeCheckouts(now = new Date()) {
+    const stale = await this.db.payment.findMany({
+      where: {
+        provider: "STRIPE",
+        status: "PENDING",
+        appointment: { status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
+      },
+      select: { id: true, providerReference: true },
+    });
+    if (!this.stripeConfigured()) return { expired: 0 };
+    let expired = 0;
+    for (const payment of stale) {
+      try {
+        if (payment.providerReference.startsWith("cs_")) {
+          await this.stripe().checkout.sessions.expire(payment.providerReference);
+        }
+        await this.db.payment.updateMany({ where: { id: payment.id, status: "PENDING" }, data: { status: "VOIDED" } });
+        expired += 1;
+      } catch {
+        // The next minute's job retries provider cleanup. The clinical hold is still released
+        // below; a late successful settlement is retained for operational reconciliation.
+      }
+    }
+    return { expired };
+  }
+
+  private async findStripePayment(session: Stripe.Checkout.Session) {
+    const bySession = await this.db.payment.findUnique({ where: { providerReference: session.id } });
+    if (bySession) return bySession;
+    const paymentId = session.metadata?.paymentId;
+    if (!paymentId) return null;
+    const byMetadata = await this.db.payment.findUnique({ where: { id: paymentId } });
+    return byMetadata?.provider === "STRIPE" && byMetadata.appointmentId === session.metadata?.appointmentId ? byMetadata : null;
   }
 }

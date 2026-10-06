@@ -5,17 +5,20 @@ import { StatusBadge } from "@/src/components/status-badge";
 import { formatMoney, formatWhen } from "@/src/lib/api";
 import { AppointmentActions } from "@/src/components/appointment-actions";
 import { PatientProfileCard } from "@/src/components/patient-profile-card";
+import { VisitNote } from "@/src/components/visit-note";
+import { patientVisibleNoteSelect } from "@/src/server/services/consultation-note-service";
+import { StripePaymentReturn } from "@/src/components/stripe-payment-return";
 
 export default async function AppointmentDetailPage({
   params,
   searchParams,
 }: {
   params: Promise<{ appointmentId: string }>;
-  searchParams: Promise<{ paid?: string }>;
+  searchParams: Promise<{ checkout?: "success" | "cancel"; session_id?: string }>;
 }) {
   const ctx = await requireUserContext();
   const { appointmentId } = await params;
-  const { paid } = await searchParams;
+  const { checkout } = await searchParams;
   const appointment = await prisma.appointment.findUnique({
     where: { id: appointmentId },
     include: {
@@ -31,6 +34,9 @@ export default async function AppointmentDetailPage({
   const isAssignedDoctor = ctx.user.doctor?.id === appointment.doctorId;
   const isStaff = ctx.roleCodes.some((code) => ["ADMIN", "SUPERADMIN", "RECEPTIONIST"].includes(code));
   if (!isOwner && !isAssignedDoctor && !isStaff) notFound();
+  const sharedNote = isOwner
+    ? await prisma.consultationNote.findFirst({ where: { appointmentId: appointment.id, patientId: appointment.patientId, status: "FINALIZED" }, select: patientVisibleNoteSelect })
+    : null;
   const symptoms =
     appointment.intakeAnswers && typeof appointment.intakeAnswers === "object" && "symptoms" in appointment.intakeAnswers
       ? String((appointment.intakeAnswers as { symptoms?: unknown }).symptoms ?? "")
@@ -38,23 +44,7 @@ export default async function AppointmentDetailPage({
 
   return (
     <div className="space-y-6">
-      {isOwner && paid === "1" && appointment.status === "CONFIRMED" ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" role="status">
-          <p className="font-semibold text-emerald-900">✅ Payment received — your appointment is confirmed.</p>
-          <p className="mt-1 text-sm text-emerald-800">
-            A confirmation has been recorded under reference <strong>{appointment.publicReference}</strong>. Please arrive a few
-            minutes early and bring a valid photo ID.
-          </p>
-        </div>
-      ) : null}
-      {isOwner && paid === "0" ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5" role="status">
-          <p className="font-semibold text-amber-900">Payment was not completed.</p>
-          <p className="mt-1 text-sm text-amber-800">
-            Your slot is still held until it expires. You can retry payment from this page.
-          </p>
-        </div>
-      ) : null}
+      {isOwner ? <StripePaymentReturn appointmentId={appointment.id} appointmentStatus={appointment.status} checkout={checkout} /> : null}
       <div className="rounded-2xl border border-(--line) bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -110,11 +100,11 @@ export default async function AppointmentDetailPage({
           ) : null}
         </div>
       ) : null}
-      {appointment.consultationNote ? (
-        <div className="rounded-2xl border border-(--line) bg-white p-6">
-          <h2 className="font-semibold">Consultation note</h2>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{appointment.consultationNote}</p>
-        </div>
+      {isOwner && sharedNote ? (
+        <section aria-labelledby="visit-note-heading" className="rounded-2xl border border-(--line) bg-white p-6">
+          <h2 id="visit-note-heading" className="mb-4 font-semibold">Doctor&apos;s consultation note</h2>
+          <VisitNote note={sharedNote} headingLevel="h3" />
+        </section>
       ) : null}
       {isAssignedDoctor || isStaff ? (
         <PatientProfileCard
