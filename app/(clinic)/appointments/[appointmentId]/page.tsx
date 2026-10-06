@@ -5,6 +5,8 @@ import { StatusBadge } from "@/src/components/status-badge";
 import { formatMoney, formatWhen } from "@/src/lib/api";
 import { AppointmentActions } from "@/src/components/appointment-actions";
 import { PatientProfileCard } from "@/src/components/patient-profile-card";
+import { DocumentList } from "@/src/components/document-list";
+import { MedicalDocumentService } from "@/src/server/services/medical-document-service";
 import { VisitNote } from "@/src/components/visit-note";
 import { patientVisibleNoteSelect } from "@/src/server/services/consultation-note-service";
 import { StripePaymentReturn } from "@/src/components/stripe-payment-return";
@@ -34,6 +36,7 @@ export default async function AppointmentDetailPage({
   const isAssignedDoctor = ctx.user.doctor?.id === appointment.doctorId;
   const isStaff = ctx.roleCodes.some((code) => ["ADMIN", "SUPERADMIN", "RECEPTIONIST"].includes(code));
   if (!isOwner && !isAssignedDoctor && !isStaff) notFound();
+  const documents = isOwner || isAssignedDoctor ? await new MedicalDocumentService(prisma).listForAppointment(appointment.id) : [];
   const sharedNote = isOwner
     ? await prisma.consultationNote.findFirst({ where: { appointmentId: appointment.id, patientId: appointment.patientId, status: "FINALIZED" }, select: patientVisibleNoteSelect })
     : null;
@@ -98,6 +101,11 @@ export default async function AppointmentDetailPage({
               <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{symptoms}</p>
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {documents.length ? (
+        <div className="rounded-2xl border border-(--line) bg-white p-6">
+          <DocumentList documents={documents} title={isOwner ? "Documents you shared with your doctor" : "Documents shared by the patient"} />
         </div>
       ) : null}
       {isOwner && sharedNote ? (

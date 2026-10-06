@@ -10,6 +10,7 @@ export const createAppointmentSchema = z.object({
   priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
   reason: z.string().trim().max(1000).optional(),
   symptoms: z.string().trim().max(2000).optional(),
+  documentIds: z.array(z.string().uuid()).max(3).optional(),
 });
 
 export type CreateAppointmentPayload = z.infer<typeof createAppointmentSchema>;

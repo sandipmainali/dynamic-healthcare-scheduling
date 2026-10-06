@@ -1,6 +1,7 @@
 import { requireUserContext } from "@/src/server/auth/require-user";
 import { prisma } from "@/src/server/db";
 import { NotificationList } from "@/src/components/notification-list";
+import { PageHeader } from "@/src/components/ui";
 
 export default async function NotificationsPage() {
   const ctx = await requireUserContext();
@@ -12,10 +13,7 @@ export default async function NotificationsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Notifications</h1>
-        <p className="text-slate-600">Appointment confirmations, doctor transfer offers, and account alerts.</p>
-      </div>
+      <PageHeader title="Notifications" description="Appointment confirmations, visit notes, doctor transfer offers and account alerts." />
       <NotificationList
         notifications={notifications.map((row) => ({
           id: row.id,

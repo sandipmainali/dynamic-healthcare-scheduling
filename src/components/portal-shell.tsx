@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { NotificationBell } from "@/src/components/notification-bell";
 import { createBrowserSupabase } from "@/src/lib/supabase/browser";
 
 export type PortalNavItem = { href: string; label: string; icon: IconName; badge?: number; exact?: boolean };
@@ -20,6 +21,8 @@ const ICONS = {
   user: "M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-9 2.2-9 5v3h18v-3c0-2.8-4.6-5-9-5Z",
   plus: "M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7V4Z",
   desk: "M3 6h18v4H3V6Zm1 6h16v8h-2v-6H6v6H4v-8Z",
+  file: "M6 2h8l6 6v14H6V2Zm7 1.5V9h5.5L13 3.5ZM9 13h8v1.6H9V13Zm0 3.5h8V18H9v-1.5Z",
+  search: "M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z",
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -38,6 +41,7 @@ type Props = {
   userName: string;
   userSubtitle: string;
   headerExtra?: React.ReactNode;
+  unreadNotifications?: number;
   children: React.ReactNode;
 };
 
@@ -49,7 +53,7 @@ function initials(name: string) {
  * Shared responsive shell for the staff portals (admin, doctor): persistent sidebar on desktop, slide-over
  * drawer on mobile, skip link, labelled landmarks and `aria-current` on the active route (WCAG 2.2 AA).
  */
-export function PortalShell({ portalLabel, navLabel, items, userName, userSubtitle, headerExtra, children }: Props) {
+export function PortalShell({ portalLabel, navLabel, items, userName, userSubtitle, headerExtra, unreadNotifications = 0, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -198,7 +202,10 @@ export function PortalShell({ portalLabel, navLabel, items, userName, userSubtit
             </button>
             <p className="text-sm font-semibold text-slate-900">{portalLabel}</p>
           </div>
-          <div className="flex items-center gap-3">{headerExtra}</div>
+          <div className="flex items-center gap-3">
+            {headerExtra}
+            <NotificationBell initialUnread={unreadNotifications} />
+          </div>
         </header>
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 focus:outline-none sm:px-6 lg:py-8">
           {children}

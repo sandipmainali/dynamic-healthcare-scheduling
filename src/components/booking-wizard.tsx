@@ -6,6 +6,7 @@ import { api, formatMoney, formatWhen } from "@/src/lib/api";
 import { AvailabilityCalendar } from "@/src/components/availability-calendar";
 import { WaitlistJoinForm } from "@/src/components/waitlist-join-form";
 import { PaymentMethodPicker } from "@/src/components/payment-method-picker";
+import { DocumentUploader, type UploadedDocument } from "@/src/components/document-uploader";
 
 type Department = { id: string; name: string; code: string };
 type Doctor = { id: string; name: string | null; specialization: string | null; clinicalStatus: string };
@@ -73,6 +74,8 @@ export function BookingWizard() {
   const [visitType, setVisitType] = useState("NEW");
   const [reason, setReason] = useState("");
   const [symptoms, setSymptoms] = useState("");
+  const [documents, setDocuments] = useState<UploadedDocument[]>([]);
+  const [uploadBusy, setUploadBusy] = useState(false);
   const [recommendedSlots, setRecommendedSlots] = useState<Slot[]>([]);
   const [selected, setSelected] = useState<Slot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +158,7 @@ export function BookingWizard() {
           visitType,
           reason: reason || undefined,
           symptoms: symptoms || undefined,
+          documentIds: documents.length ? documents.map((document) => document.id) : undefined,
         }),
       });
       setHeldAppointment(created);
@@ -185,7 +189,7 @@ export function BookingWizard() {
                 className={`rounded-xl border p-4 text-left ${departmentId === row.id ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
               >
                 <div className="font-medium">{row.name}</div>
-                <div className="text-xs text-slate-500">{row.code}</div>
+                <div className="text-xs text-slate-700">{row.code}</div>
               </button>
             ))}
           </div>
@@ -203,7 +207,7 @@ export function BookingWizard() {
       {step === "Doctor" ? (
         <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
           <h2 className="font-semibold">Choose a doctor</h2>
-          <p className="text-xs text-slate-500">Only doctors currently marked Available are shown.</p>
+          <p className="text-xs text-slate-700">Only doctors currently marked Available are shown.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <button
               type="button"
@@ -214,7 +218,7 @@ export function BookingWizard() {
               className={`rounded-xl border p-4 text-left ${doctorId === "" ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
             >
               <div className="font-medium">Let the engine recommend a doctor</div>
-              <div className="text-xs text-slate-500">We&apos;ll rank the next open slots for you.</div>
+              <div className="text-xs text-slate-700">We&apos;ll rank the next open slots for you.</div>
             </button>
             {doctors.map((row) => (
               <button
@@ -227,7 +231,7 @@ export function BookingWizard() {
                 className={`rounded-xl border p-4 text-left ${doctorId === row.id ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
               >
                 <div className="font-medium">{row.name}</div>
-                <div className="text-xs text-slate-500">{row.specialization ?? "General"}</div>
+                <div className="text-xs text-slate-700">{row.specialization ?? "General"}</div>
               </button>
             ))}
           </div>
@@ -254,7 +258,7 @@ export function BookingWizard() {
                 className={`rounded-xl border p-4 text-left ${visitType === option.id ? "border-teal-700 bg-teal-50" : "border-(--line)"}`}
               >
                 <div className="font-medium">{option.label}</div>
-                <div className="text-xs text-slate-500">{option.hint}</div>
+                <div className="text-xs text-slate-700">{option.hint}</div>
               </button>
             ))}
           </div>
@@ -345,7 +349,7 @@ export function BookingWizard() {
             />
           </label>
           <label className="block text-sm font-medium">
-            Symptoms <span className="font-normal text-slate-500">(optional, helps the doctor prepare)</span>
+            Symptoms <span className="font-normal text-slate-700">(optional, helps the doctor prepare)</span>
             <textarea
               rows={4}
               value={symptoms}
@@ -355,7 +359,14 @@ export function BookingWizard() {
               className="mt-1 w-full rounded-lg border border-(--line) px-3 py-2"
             />
           </label>
-          <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
+          <div>
+            <p className="block text-sm font-medium">
+              Upload medical documents <span className="font-normal text-slate-700">(optional)</span>
+            </p>
+            <p className="mb-2 text-xs text-slate-700">Previous reports, prescriptions or scans. Only the doctor you are booking can open them.</p>
+            <DocumentUploader value={documents} onChange={setDocuments} onBusyChange={setUploadBusy} />
+          </div>
+          <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
             This information becomes part of your protected medical record and is visible only to the doctor treating
             you and authorized clinic staff, in line with our HIPAA-aligned privacy policy.
           </p>
@@ -365,7 +376,7 @@ export function BookingWizard() {
             </button>
             <button
               type="button"
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || uploadBusy}
               onClick={() => goTo("Review")}
               className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
@@ -380,31 +391,35 @@ export function BookingWizard() {
           <h2 className="font-semibold">Review your appointment</h2>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-slate-500">Department</dt>
+              <dt className="text-slate-700">Department</dt>
               <dd className="font-medium">{selectedDepartment?.name ?? selected.departmentName}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Doctor</dt>
+              <dt className="text-slate-700">Doctor</dt>
               <dd className="font-medium">{selectedDoctor?.name ?? selected.doctorName}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Visit type</dt>
+              <dt className="text-slate-700">Visit type</dt>
               <dd className="font-medium">{VISIT_TYPES.find((v) => v.id === visitType)?.label ?? visitType}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">When</dt>
+              <dt className="text-slate-700">When</dt>
               <dd className="font-medium">{formatWhen(selected.startsAt)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Duration</dt>
+              <dt className="text-slate-700">Duration</dt>
               <dd className="font-medium">{selected.estimatedMinutes} minutes</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Reason</dt>
+              <dt className="text-slate-700">Reason</dt>
               <dd className="font-medium">{reason || "—"}</dd>
             </div>
+            <div>
+              <dt className="text-slate-700">Medical documents</dt>
+              <dd className="font-medium">{documents.length ? documents.map((document) => document.originalName).join(", ") : "None attached"}</dd>
+            </div>
           </dl>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-700">
             The slot will be held for 10 minutes while you complete payment. If you already have an active appointment
             with this doctor today, we&apos;ll let you know instead of double-booking you.
           </p>
@@ -427,7 +442,7 @@ export function BookingWizard() {
             currency={heldAppointment.feeCurrency}
             onCashConfirmed={() => goTo("Confirmed")}
           />
-          <p className="text-xs text-slate-500">Reference {heldAppointment.reference}. Your slot is held for 10 minutes.</p>
+          <p className="text-xs text-slate-700">Reference {heldAppointment.reference}. Your slot is held for 10 minutes.</p>
         </div>
       ) : null}
 

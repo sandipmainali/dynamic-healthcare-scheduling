@@ -1,4 +1,4 @@
-﻿import { requireDoctorContext } from "@/src/server/auth/require-user";
+import { requireDoctorContext } from "@/src/server/auth/require-user";
 import { prisma } from "@/src/server/db";
 import { ClinicalStatusToggle } from "@/src/components/clinical-status-toggle";
 import { PortalShell, type PortalNavItem } from "@/src/components/portal-shell";
@@ -29,6 +29,7 @@ export default async function DoctorLayout({ children }: { children: React.React
       items={items}
       userName={`Dr. ${ctx.user.displayName ?? ctx.user.email}`}
       userSubtitle={primaryDepartment}
+      unreadNotifications={unreadNotifications}
       headerExtra={<ClinicalStatusToggle doctorId={ctx.doctorId} initialStatus={doctor.clinicalStatus} />}
     >
       {children}

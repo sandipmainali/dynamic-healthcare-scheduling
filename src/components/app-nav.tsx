@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { NotificationBell } from "@/src/components/notification-bell";
 import { createBrowserSupabase } from "@/src/lib/supabase/browser";
 
 type Props = {
@@ -35,6 +36,8 @@ export function AppNav({ email, displayName, roles }: Props) {
         <Link href="/" className="inline-flex min-h-11 items-center font-semibold tracking-tight text-teal-800">
           Himalaya Clinic
         </Link>
+        <div className="flex items-center gap-2">
+        <NotificationBell />
         <button
           type="button"
           className="inline-flex min-h-11 items-center rounded-lg border border-slate-400 px-3 text-sm font-semibold text-slate-900 md:hidden"
@@ -44,6 +47,7 @@ export function AppNav({ email, displayName, roles }: Props) {
         >
           {open ? "Close menu" : "Menu"}
         </button>
+        </div>
         <nav id="primary-nav" aria-label="Primary" className={`${open ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:flex-wrap md:items-center`}>
           {isPatient ? (
             <>

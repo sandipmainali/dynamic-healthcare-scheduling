@@ -226,38 +226,39 @@ model Department {
 }
 
 model Patient {
-  id              String          @id @default(uuid()) @db.Uuid
-  userId          String?         @unique @map("user_id") @db.Uuid
-  medicalRecordNo String          @unique @map("medical_record_no") @db.VarChar(40)
-  givenName       String          @map("given_name") @db.VarChar(100)
-  familyName      String          @map("family_name") @db.VarChar(100)
-  dateOfBirth     DateTime?       @map("date_of_birth") @db.Date
-  gender          Gender          @default(UNDISCLOSED)
-  bloodGroup      String?         @map("blood_group") @db.VarChar(8)
-  phoneE164       String?         @unique @map("phone_e164") @db.VarChar(20)
-  preferredLocale String          @default("en") @map("preferred_locale") @db.VarChar(10)
-  addressLine1             String?  @map("address_line1") @db.VarChar(200)
-  addressLine2             String?  @map("address_line2") @db.VarChar(200)
-  city                     String?  @db.VarChar(100)
-  stateProvince            String?  @map("state_province") @db.VarChar(100)
-  postalCode               String?  @map("postal_code") @db.VarChar(20)
-  country                  String?  @db.VarChar(100)
-  emergencyContactName     String?  @map("emergency_contact_name") @db.VarChar(150)
-  emergencyContactPhone    String?  @map("emergency_contact_phone") @db.VarChar(20)
-  emergencyContactRelation String?  @map("emergency_contact_relation") @db.VarChar(60)
-  allergies                String?  @db.Text
-  chronicConditions        String?  @map("chronic_conditions") @db.Text
-  currentMedications       String?  @map("current_medications") @db.Text
-  insuranceProvider        String?  @map("insurance_provider") @db.VarChar(150)
-  insurancePolicyNo        String?  @map("insurance_policy_no") @db.VarChar(80)
-  profileCompletedAt       DateTime? @map("profile_completed_at") @db.Timestamptz(6)
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
-  appointments    Appointment[]
-  intakeFiles     IntakeFile[]
-  waitlistEntries WaitlistEntry[]
-  consultationNotes ConsultationNote[]
+  id                       String             @id @default(uuid()) @db.Uuid
+  userId                   String?            @unique @map("user_id") @db.Uuid
+  medicalRecordNo          String             @unique @map("medical_record_no") @db.VarChar(40)
+  givenName                String             @map("given_name") @db.VarChar(100)
+  familyName               String             @map("family_name") @db.VarChar(100)
+  dateOfBirth              DateTime?          @map("date_of_birth") @db.Date
+  gender                   Gender             @default(UNDISCLOSED)
+  bloodGroup               String?            @map("blood_group") @db.VarChar(8)
+  phoneE164                String?            @unique @map("phone_e164") @db.VarChar(20)
+  preferredLocale          String             @default("en") @map("preferred_locale") @db.VarChar(10)
+  addressLine1             String?            @map("address_line1") @db.VarChar(200)
+  addressLine2             String?            @map("address_line2") @db.VarChar(200)
+  city                     String?            @db.VarChar(100)
+  stateProvince            String?            @map("state_province") @db.VarChar(100)
+  postalCode               String?            @map("postal_code") @db.VarChar(20)
+  country                  String?            @db.VarChar(100)
+  emergencyContactName     String?            @map("emergency_contact_name") @db.VarChar(150)
+  emergencyContactPhone    String?            @map("emergency_contact_phone") @db.VarChar(20)
+  emergencyContactRelation String?            @map("emergency_contact_relation") @db.VarChar(60)
+  allergies                String?            @db.Text
+  chronicConditions        String?            @map("chronic_conditions") @db.Text
+  currentMedications       String?            @map("current_medications") @db.Text
+  insuranceProvider        String?            @map("insurance_provider") @db.VarChar(150)
+  insurancePolicyNo        String?            @map("insurance_policy_no") @db.VarChar(80)
+  profileCompletedAt       DateTime?          @map("profile_completed_at") @db.Timestamptz(6)
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user                     User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  appointments             Appointment[]
+  intakeFiles              IntakeFile[]
+  waitlistEntries          WaitlistEntry[]
+  consultationNotes        ConsultationNote[]
+  medicalDocuments         MedicalDocument[]
 
   @@index([familyName, givenName])
   @@map("patients")
@@ -291,6 +292,7 @@ model Doctor {
   fees                   ConsultationFee[]
   visitDurations         VisitTypeDuration[]
   waitlistEntries        WaitlistEntry[]
+  medicalDocuments       MedicalDocument[]
   consultationNotes      ConsultationNote[]
 
   @@map("doctors")
@@ -376,42 +378,43 @@ model ScheduleBlock {
 }
 
 model Appointment {
-  id                    String                     @id @default(uuid()) @db.Uuid
-  publicReference       String                     @unique @map("public_reference") @db.VarChar(40)
-  requestId             String?                    @unique @map("request_id") @db.Uuid
-  patientId             String                     @map("patient_id") @db.Uuid
-  doctorId              String                     @map("doctor_id") @db.Uuid
-  departmentId          String                     @map("department_id") @db.Uuid
-  visitType             VisitType                  @map("visit_type")
-  status                AppointmentStatus          @default(HELD)
-  priority              AppointmentPriority        @default(ROUTINE)
-  startsAt              DateTime                   @map("starts_at") @db.Timestamptz(6)
-  endsAt                DateTime                   @map("ends_at") @db.Timestamptz(6)
-  estimatedMinutes      Int                        @map("estimated_minutes")
-  holdExpiresAt         DateTime?                  @map("hold_expires_at") @db.Timestamptz(6)
-  attendanceConfirmedAt DateTime?                  @map("attendance_confirmed_at") @db.Timestamptz(6)
-  delayMinutes          Int                        @default(0) @map("delay_minutes")
-  etaStartsAt           DateTime?                  @map("eta_starts_at") @db.Timestamptz(6)
-  reason                String?                    @db.VarChar(1000)
-  consultationNote      String?                    @map("consultation_note") @db.Text
-  intakeAnswers         Json?                      @map("intake_answers")
-  checkedInAt           DateTime?                  @map("checked_in_at") @db.Timestamptz(6)
-  checkedOutAt          DateTime?                  @map("checked_out_at") @db.Timestamptz(6)
-  consultationFeeMinor  Int                        @default(0) @map("consultation_fee_minor")
-  feeCurrency           String                     @default("NPR") @map("fee_currency") @db.Char(3)
-  version               Int                        @default(1)
-  createdAt             DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  patient               Patient                    @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  doctor                Doctor                     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
-  department            Department                 @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  statusHistory         AppointmentStatusHistory[]
-  queueEntry            QueueEntry?
-  payments              Payment[]
-  predictions           DurationPrediction[]
-  transferOffers        TransferOffer[]
-  intakeFiles           IntakeFile[]
+  id                     String                     @id @default(uuid()) @db.Uuid
+  publicReference        String                     @unique @map("public_reference") @db.VarChar(40)
+  requestId              String?                    @unique @map("request_id") @db.Uuid
+  patientId              String                     @map("patient_id") @db.Uuid
+  doctorId               String                     @map("doctor_id") @db.Uuid
+  departmentId           String                     @map("department_id") @db.Uuid
+  visitType              VisitType                  @map("visit_type")
+  status                 AppointmentStatus          @default(HELD)
+  priority               AppointmentPriority        @default(ROUTINE)
+  startsAt               DateTime                   @map("starts_at") @db.Timestamptz(6)
+  endsAt                 DateTime                   @map("ends_at") @db.Timestamptz(6)
+  estimatedMinutes       Int                        @map("estimated_minutes")
+  holdExpiresAt          DateTime?                  @map("hold_expires_at") @db.Timestamptz(6)
+  attendanceConfirmedAt  DateTime?                  @map("attendance_confirmed_at") @db.Timestamptz(6)
+  delayMinutes           Int                        @default(0) @map("delay_minutes")
+  etaStartsAt            DateTime?                  @map("eta_starts_at") @db.Timestamptz(6)
+  reason                 String?                    @db.VarChar(1000)
+  consultationNote       String?                    @map("consultation_note") @db.Text
+  intakeAnswers          Json?                      @map("intake_answers")
+  checkedInAt            DateTime?                  @map("checked_in_at") @db.Timestamptz(6)
+  checkedOutAt           DateTime?                  @map("checked_out_at") @db.Timestamptz(6)
+  consultationFeeMinor   Int                        @default(0) @map("consultation_fee_minor")
+  feeCurrency            String                     @default("NPR") @map("fee_currency") @db.Char(3)
+  version                Int                        @default(1)
+  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  patient                Patient                    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor                 Doctor                     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  department             Department                 @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  statusHistory          AppointmentStatusHistory[]
+  queueEntry             QueueEntry?
+  payments               Payment[]
+  predictions            DurationPrediction[]
+  transferOffers         TransferOffer[]
+  intakeFiles            IntakeFile[]
   consultationNoteRecord ConsultationNote?
+  documents              MedicalDocument[]
 
   @@index([doctorId, startsAt])
   @@index([patientId, startsAt])
@@ -636,4 +639,33 @@ model ConsultationNote {
   @@index([patientId, status, finalizedAt])
   @@index([doctorId, updatedAt])
   @@map("consultation_notes")
+}
+
+enum MedicalDocumentKind {
+  PDF
+  IMAGE
+}
+
+/// Patient-supplied clinical documents. The file lives in a private Supabase Storage bucket;
+/// only the object path is stored here, never a public URL.
+model MedicalDocument {
+  id               String              @id @default(uuid()) @db.Uuid
+  patientId        String              @map("patient_id") @db.Uuid
+  appointmentId    String?             @map("appointment_id") @db.Uuid
+  uploadedByUserId String              @map("uploaded_by_user_id") @db.Uuid
+  kind             MedicalDocumentKind
+  originalName     String              @map("original_name") @db.VarChar(200)
+  mimeType         String              @map("mime_type") @db.VarChar(100)
+  sizeBytes        Int                 @map("size_bytes")
+  storagePath      String              @unique @map("storage_path") @db.VarChar(300)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  patient          Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment      Appointment?        @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  doctor           Doctor?             @relation(fields: [doctorId], references: [id])
+  doctorId         String?             @db.Uuid
+
+  @@index([patientId, createdAt])
+  @@index([appointmentId])
+  @@map("medical_documents")
 }

@@ -1,8 +1,10 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireDoctorContext } from "@/src/server/auth/require-user";
 import { prisma } from "@/src/server/db";
 import { ConsultationNoteForm } from "@/src/components/consultation-note-form";
+import { DocumentList } from "@/src/components/document-list";
+import { MedicalDocumentService } from "@/src/server/services/medical-document-service";
 import { Alert, PageHeader, ui } from "@/src/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,7 @@ export default async function ConsultationNotePage({ params }: { params: Promise
   });
   if (!appointment) notFound();
 
+  const documents = await new MedicalDocumentService(prisma).listForAppointment(appointment.id);
   const note = appointment.consultationNoteRecord;
   const patient = appointment.patient;
   const canWrite = appointment.status === "IN_CONSULTATION" || appointment.status === "COMPLETED";
@@ -50,6 +53,7 @@ export default async function ConsultationNotePage({ params }: { params: Promise
               </div>
             ) : null}
           </dl>
+          <DocumentList documents={documents} />
         </section>
         <div className="lg:col-span-2">
           {canWrite ? (

@@ -1,0 +1,15 @@
+﻿import { prisma } from "@/src/server/db";
+import { jsonError, jsonOk } from "@/src/server/http";
+import { requireUserContext } from "@/src/server/auth/require-user";
+
+export const runtime = "nodejs";
+
+export async function POST() {
+  try {
+    const ctx = await requireUserContext();
+    const result = await prisma.notification.updateMany({ where: { userId: ctx.user.id, readAt: null }, data: { readAt: new Date() } });
+    return jsonOk({ updated: result.count });
+  } catch (error) {
+    return jsonError(error);
+  }
+}
