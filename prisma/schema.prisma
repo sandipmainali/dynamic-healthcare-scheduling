@@ -292,7 +292,6 @@ model Doctor {
   fees                   ConsultationFee[]
   visitDurations         VisitTypeDuration[]
   waitlistEntries        WaitlistEntry[]
-  medicalDocuments       MedicalDocument[]
   consultationNotes      ConsultationNote[]
 
   @@map("doctors")
@@ -662,8 +661,6 @@ model MedicalDocument {
   deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(6)
   patient          Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
   appointment      Appointment?        @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
-  doctor           Doctor?             @relation(fields: [doctorId], references: [id])
-  doctorId         String?             @db.Uuid
 
   @@index([patientId, createdAt])
   @@index([appointmentId])

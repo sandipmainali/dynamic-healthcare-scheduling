@@ -19,6 +19,9 @@ export type QueueAppointment = {
   estimatedMinutes: number;
   departmentId: string;
   departmentName: string;
+  mrn?: string;
+  age?: number | null;
+  documentCount?: number;
 };
 
 const TRANSFERABLE_STATUSES = new Set(["CONFIRMED", "PENDING_PAYMENT", "HELD", "CHECKED_IN"]);
@@ -47,10 +50,13 @@ export function DoctorQueue({
   appointments,
   departments,
   activeConsultationId,
+  mode = "queue",
 }: {
   appointments: QueueAppointment[];
   departments: Department[];
   activeConsultationId?: string | null;
+  /** "upcoming" hides same-day actions (check-in / start) and the queue position number. */
+  mode?: "queue" | "upcoming";
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -119,13 +125,14 @@ export function DoctorQueue({
                 </span>
                 <div>
                   <div className="font-medium">
-                    #{index + 1} {row.patientName}
+                    {mode === "queue" ? `#${index + 1} ` : ""}{row.patientName}
+                    {row.age != null ? <span className="ml-2 text-sm font-normal text-slate-700">{row.age}y</span> : null}
                   </div>
                   <div className="text-sm text-slate-600">
                     {row.departmentName} · {row.visitType.replaceAll("_", " ").toLowerCase()} ·{" "}
-                    {new Date(row.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · est. ~{row.estimatedMinutes} min
+                    {new Date(row.startsAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kathmandu" })} · est. ~{row.estimatedMinutes} min
                   </div>
-                  <div className="mt-1 text-xs text-slate-600">{row.reference}</div>
+                  <div className="mt-1 text-xs text-slate-700">{row.mrn ? `${row.mrn} · ` : ""}{row.reference}{row.documentCount ? ` · ${row.documentCount} document${row.documentCount === 1 ? "" : "s"}` : ""}</div>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -136,12 +143,19 @@ export function DoctorQueue({
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {row.status === "CONFIRMED" ? (
+              <Link
+                href={`/doctor/consultations/${row.id}`}
+                className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-50"
+                aria-label={`Open medical record for ${row.patientName}`}
+              >
+                Records
+              </Link>
+              {mode === "queue" && row.status === "CONFIRMED" ? (
                 <button type="button" onClick={() => void checkIn(row.id)} className="rounded-lg bg-teal-800 px-3 py-1.5 text-sm text-white">
                   Check in
                 </button>
               ) : null}
-              {row.status === "IN_CONSULTATION" || activeConsultationId === row.id ? (
+              {mode === "upcoming" ? null : row.status === "IN_CONSULTATION" || activeConsultationId === row.id ? (
                 <button type="button" onClick={() => void consult(row.id, "COMPLETE")} className="rounded-lg bg-teal-800 px-3 py-1.5 text-sm text-white">
                   Complete &amp; check out
                 </button>
