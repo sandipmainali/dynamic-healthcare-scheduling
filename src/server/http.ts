@@ -9,6 +9,10 @@ export function jsonError(error: unknown) {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
   }
+  // requireStaffMfa() redirects page renders; for API callers that becomes an explicit 403.
+  if (typeof (error as { digest?: unknown } | null)?.digest === "string" && (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")) {
+    return NextResponse.json({ error: "Staff MFA is required", code: "MFA_REQUIRED" }, { status: 403 });
+  }
   console.error("api.unhandled", error);
   return NextResponse.json({ error: "Internal server error", code: "INTERNAL" }, { status: 500 });
 }

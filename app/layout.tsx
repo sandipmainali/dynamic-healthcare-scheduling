@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Dynamic Healthcare Scheduling",
-  description: "Predictive appointment API and booking engine",
+  title: { default: "Himalayan Care Hospital", template: "%s" },
+  description: "Book appointments and access your care online with Himalayan Care Hospital.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

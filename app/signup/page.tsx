@@ -1,16 +1,19 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { AuthForm } from "@/src/components/auth-form";
+import { AuthShell } from "@/src/components/auth/auth-shell";
+import { getLoginBranding } from "@/src/server/services/branding-service";
 
-export default function SignupPage() {
+export const metadata: Metadata = { title: "Create account | Himalayan Care Hospital" };
+export const dynamic = "force-dynamic";
+
+export default async function SignupPage() {
+  const branding = await getLoginBranding();
   return (
-    <main className="min-h-full bg-slate-50 px-6 py-12">
-      <Suspense fallback={<div className="mx-auto h-80 w-full max-w-md rounded-2xl bg-white" />}>
+    <AuthShell branding={branding}>
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}>
         <AuthForm mode="signup" />
       </Suspense>
-      <p className="mx-auto mt-4 max-w-md text-center text-sm text-slate-600">
-        Staff accounts are created by invitation. <Link href="/login" className="text-teal-800">Sign in</Link>
-      </p>
-    </main>
+    </AuthShell>
   );
 }

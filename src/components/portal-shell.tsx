@@ -23,6 +23,7 @@ const ICONS = {
   desk: "M3 6h18v4H3V6Zm1 6h16v8h-2v-6H6v6H4v-8Z",
   file: "M6 2h8l6 6v14H6V2Zm7 1.5V9h5.5L13 3.5ZM9 13h8v1.6H9V13Zm0 3.5h8V18H9v-1.5Z",
   search: "M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z",
+  image: "M3 4h18v16H3V4Zm2 2v9.2l3.5-3.7 3 3 4-4.5 3.5 4V6H5Zm4 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z",
 } as const;
 export type IconName = keyof typeof ICONS;
 

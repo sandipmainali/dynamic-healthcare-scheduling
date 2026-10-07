@@ -1,0 +1,36 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b3b46"/>
+      <stop offset="0.45" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#99d8cf"/>
+    </linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6f6f3" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#7fc4bb" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a8c84"/>
+      <stop offset="1" stop-color="#0f5f5a"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b4f51"/>
+      <stop offset="1" stop-color="#062c33"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff7dc" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fff7dc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="1600" fill="url(#sky)"/>
+  <circle cx="860" cy="520" r="320" fill="url(#sun)"/>
+  <g fill="#ffffff" fill-opacity="0.07">
+    <rect x="130" y="170" width="14" height="46" rx="3"/><rect x="114" y="186" width="46" height="14" rx="3"/>
+    <rect x="980" y="300" width="14" height="46" rx="3"/><rect x="964" y="316" width="46" height="14" rx="3"/>
+    <rect x="520" y="110" width="10" height="34" rx="2"/><rect x="508" y="122" width="34" height="10" rx="2"/>
+  </g>
+  <path d="M0 880 L190 640 L290 760 L470 500 L650 790 L780 640 L980 860 L1200 700 L1200 1600 L0 1600Z" fill="url(#far)"/>
+  <path d="M470 500 L535 600 L500 590 L470 640 L440 585 L410 600Z" fill="#fff" fill-opacity="0.85"/>
+  <path d="M0 1060 L220 860 L400 1010 L600 820 L820 1030 L1010 900 L1200 1050 L1200 1600 L0 1600Z" fill="url(#mid)"/>
+  <path d="M0 1250 L260 1080 L480 1230 L740 1060 L980 1240 L1200 1130 L1200 1600 L0 1600Z" fill="url(#near)"/>
+</svg>

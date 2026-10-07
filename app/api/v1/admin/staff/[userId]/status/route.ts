@@ -3,6 +3,7 @@ import { requireRole } from "@/src/server/auth/require-user";
 import { jsonError, jsonOk } from "@/src/server/http";
 import { DomainError } from "@/src/server/errors";
 import { createAdminSupabase } from "@/src/lib/supabase/admin";
+import { revokeTrustedDevices } from "@/src/server/auth/trusted-device";
 
 export const runtime = "nodejs";
 
@@ -43,6 +44,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
       return user;
     });
     if (status !== "ACTIVE") {
+      await revokeTrustedDevices(updated.id);
       await createAdminSupabase().auth.admin.signOut(updated.authSubject, "global");
     }
     return jsonOk({ userId: updated.id, status: updated.status });

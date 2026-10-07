@@ -83,6 +83,8 @@ export default function ResetPasswordPage() {
       setPending(false);
       return;
     }
+    // A password change invalidates "remember this device" everywhere.
+    await fetch("/api/v1/auth/trusted-device", { method: "DELETE", credentials: "include" }).catch(() => undefined);
     router.push("/login?reset=success");
   }
 

@@ -43,3 +43,8 @@ export const doctorAccessSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("REACTIVATE") }),
 ]);
+
+export const loginBrandingTextSchema = z.object({
+  headline: z.string().trim().min(8, "Headline must be at least 8 characters").max(90, "Headline must be 90 characters or fewer"),
+  subheadline: z.string().trim().min(8, "Description must be at least 8 characters").max(220, "Description must be 220 characters or fewer"),
+});

@@ -25,6 +25,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ docto
       const result = await service.deactivate({ doctorId, actor: actorRef, reason: parsed.data.reason, cancelUpcoming: parsed.data.cancelUpcoming });
       // Ban blocks new sign-ins at the identity provider; global sign-out revokes live sessions.
       await supabase.auth.admin.updateUserById(result.authSubject, { ban_duration: "876000h" });
+      await prisma.trustedDevice.updateMany({ where: { user: { authSubject: result.authSubject }, revokedAt: null }, data: { revokedAt: new Date() } });
       await supabase.auth.admin.signOut(result.authSubject, "global").catch(() => undefined);
       return jsonOk({ doctorId, status: "DISABLED", cancelledAppointments: result.cancelledAppointments, refundsRequired: result.refundsRequired });
     }
