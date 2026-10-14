@@ -35,10 +35,15 @@ export const consultSchema = z.object({
   note: z.string().trim().max(8000).optional(),
 });
 
+const phoneNumberSchema = z.preprocess(
+  (value) => (typeof value === "string" ? value.replace(/[\s()-]/g, "") : value),
+  z.string().regex(/^\+977\d{10}$/, "Use Nepal's +977 country code followed by exactly 10 digits, for example +9779861122333").optional(),
+);
+
 export const patientProfileSchema = z.object({
   givenName: z.string().trim().min(1).max(100).optional(),
   familyName: z.string().trim().min(1).max(100).optional(),
-  phoneE164: z.string().max(20).optional(),
+  phoneE164: phoneNumberSchema,
   dateOfBirth: z.string().date().optional(),
   gender: z.enum(["FEMALE", "MALE", "OTHER", "UNDISCLOSED"]).optional(),
   bloodGroup: z.string().max(8).optional(),
@@ -49,7 +54,7 @@ export const patientProfileSchema = z.object({
   postalCode: z.string().trim().max(20).optional(),
   country: z.string().trim().max(100).optional(),
   emergencyContactName: z.string().trim().max(150).optional(),
-  emergencyContactPhone: z.string().trim().max(20).optional(),
+  emergencyContactPhone: phoneNumberSchema,
   emergencyContactRelation: z.string().trim().max(60).optional(),
   allergies: z.string().trim().max(2000).optional(),
   chronicConditions: z.string().trim().max(2000).optional(),

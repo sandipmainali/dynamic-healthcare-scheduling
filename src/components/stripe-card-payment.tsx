@@ -26,17 +26,23 @@ function StripeCardForm({ appointmentId }: { appointmentId: string }) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
-    const returnUrl = `${window.location.origin}/appointments/${appointmentId}?checkout=success`;
-    const result = await checkout.confirm({ returnUrl, redirect: "if_required" });
-    if (result.type === "error") {
-      setError(result.error.message);
+    try {
+      // The return URL is fixed server-side when the Checkout Session is created; Stripe rejects
+      // a second, client-supplied one.
+      const result = await checkout.confirm({ redirect: "if_required" });
+      if (result.type === "error") {
+        setError(result.error.message);
+        setSubmitting(false);
+        return;
+      }
+      // Stripe finished in-page (no redirect needed). The return view verifies the payment
+      // server-side with Stripe before showing it as confirmed.
+      router.push(`/appointments/${appointmentId}?checkout=success`);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Payment could not be completed. If you were charged, refresh this page; do not pay again.");
       setSubmitting(false);
-      return;
     }
-    // For a card payment Stripe may finish in-page; redirect to the same confirmation view so
-    // it can wait for the signed webhook instead of treating this client result as final proof.
-    router.push(`/appointments/${appointmentId}?checkout=success`);
-    router.refresh();
   }
 
   return (

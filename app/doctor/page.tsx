@@ -25,7 +25,7 @@ export default async function DoctorDashboardPage() {
   const dayStart = fromZonedTime(`${localDate}T00:00:00`, doctor.consultationTimezone);
   const dayEnd = fromZonedTime(`${localDate}T23:59:59.999`, doctor.consultationTimezone);
 
-  const [todaysAppointments, departments, allDepartments] = await Promise.all([
+  const [todaysAppointments, departments, allDepartments, recentNotifications] = await Promise.all([
     prisma.appointment.findMany({
       where: {
         doctorId: ctx.doctorId,
@@ -37,6 +37,7 @@ export default async function DoctorDashboardPage() {
     }),
     Promise.resolve(doctor.departments.map(({ department }) => department)),
     prisma.department.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.notification.findMany({ where: { userId: ctx.user.id }, orderBy: { createdAt: "desc" }, take: 3 }),
   ]);
 
   const waitingPatients = todaysAppointments.filter((row) => row.status === "CHECKED_IN");
@@ -100,6 +101,24 @@ export default async function DoctorDashboardPage() {
           <p className="text-sm text-slate-600">Completed today</p>
           <p className="mt-2 text-3xl font-semibold text-emerald-700">{completedToday.length}</p>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-(--line) bg-white p-6" aria-labelledby="doctor-notifications-heading">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="doctor-notifications-heading" className="font-semibold">Recent notifications</h2>
+          <Link href="/notifications" className="min-h-11 inline-flex items-center text-sm font-semibold text-teal-800">View all</Link>
+        </div>
+        {recentNotifications.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">No notifications yet.</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {recentNotifications.map((row) => (
+              <li key={row.id} className={`rounded-lg p-3 text-sm ${row.readAt ? "bg-slate-50 text-slate-600" : "bg-teal-50 text-teal-900"}`}>
+                {row.templateKey.replaceAll("_", " ").toLowerCase()} · {row.createdAt.toLocaleString()}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -166,4 +185,3 @@ export default async function DoctorDashboardPage() {
     </div>
   );
 }
-

@@ -16,11 +16,11 @@ export default async function AppointmentDetailPage({
   searchParams,
 }: {
   params: Promise<{ appointmentId: string }>;
-  searchParams: Promise<{ checkout?: "success" | "cancel"; session_id?: string }>;
+  searchParams: Promise<{ checkout?: "success" | "cancel"; payment?: "success" | "failed"; session_id?: string }>;
 }) {
   const ctx = await requireUserContext();
   const { appointmentId } = await params;
-  const { checkout } = await searchParams;
+  const { checkout, payment } = await searchParams;
   const appointment = await prisma.appointment.findUnique({
     where: { id: appointmentId },
     include: {
@@ -48,6 +48,18 @@ export default async function AppointmentDetailPage({
   return (
     <div className="space-y-6">
       {isOwner ? <StripePaymentReturn appointmentId={appointment.id} appointmentStatus={appointment.status} checkout={checkout} /> : null}
+      {isOwner && payment === "success" ? (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" role="status">
+          <p className="font-semibold text-emerald-900">eSewa payment successful — your appointment is confirmed.</p>
+          <p className="mt-1 text-sm text-emerald-800">Appointment number: <strong>{appointment.publicReference}</strong>. Keep this number for your records.</p>
+        </div>
+      ) : null}
+      {isOwner && payment === "failed" ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5" role="alert">
+          <p className="font-semibold text-rose-900">eSewa payment failed or was cancelled.</p>
+          <p className="mt-1 text-sm text-rose-800">Your appointment was not confirmed. If the hold is still active, you can try again without creating a duplicate charge.</p>
+        </div>
+      ) : null}
       <div className="rounded-2xl border border-(--line) bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

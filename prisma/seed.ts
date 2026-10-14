@@ -283,6 +283,14 @@ async function main() {
         currency: "NPR",
         effectiveFrom: new Date("2026-01-01"),
       },
+      ...(["TELEHEALTH", "ROUTINE_CHECKUP"] as const).map((visitType) => ({
+        doctorId: doctor.id,
+        departmentId: cardiology.id,
+        visitType,
+        amountMinor: visitType === "TELEHEALTH" ? 120000 : 100000,
+        currency: "NPR",
+        effectiveFrom: new Date("2026-01-01"),
+      })),
       {
         doctorId: secondDoctor.id,
         departmentId: dermatology.id,
@@ -291,6 +299,14 @@ async function main() {
         currency: "NPR",
         effectiveFrom: new Date("2026-01-01"),
       },
+      ...(["FOLLOW_UP", "TELEHEALTH", "ROUTINE_CHECKUP"] as const).map((visitType) => ({
+        doctorId: secondDoctor.id,
+        departmentId: dermatology.id,
+        visitType,
+        amountMinor: visitType === "TELEHEALTH" ? 100000 : 80000,
+        currency: "NPR",
+        effectiveFrom: new Date("2026-01-01"),
+      })),
     ],
   });
 

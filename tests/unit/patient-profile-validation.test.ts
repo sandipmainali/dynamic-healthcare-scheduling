@@ -55,4 +55,12 @@ describe("patientProfileSchema", () => {
   it("rejects an allergies field longer than 2000 characters", () => {
     expect(patientProfileSchema.safeParse({ allergies: "x".repeat(2001) }).success).toBe(false);
   });
+
+  it("requires country code and exactly ten national digits for phone fields", () => {
+    expect(patientProfileSchema.safeParse({ phoneE164: "+977-9861-122333" }).success).toBe(true);
+    expect(patientProfileSchema.safeParse({ phoneE164: "9861122333" }).success).toBe(false);
+    expect(patientProfileSchema.safeParse({ phoneE164: "+977986112233" }).success).toBe(false);
+    expect(patientProfileSchema.safeParse({ phoneE164: "+97798AB112233" }).success).toBe(false);
+    expect(patientProfileSchema.safeParse({ emergencyContactPhone: "+977-9811-111111" }).success).toBe(true);
+  });
 });

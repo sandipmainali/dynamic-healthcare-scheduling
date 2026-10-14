@@ -78,12 +78,12 @@ export async function requirePatientContext() {
   return { ...ctx, patientId: ctx.user.patient.id };
 }
 
-export async function requireDoctorContext() {
-  const ctx = await loadSessionUser();
+export async function requireDoctorContext(options?: { allowInvited?: boolean }) {
+  const ctx = await loadSessionUser(options);
   if (!ctx.user.doctor || !ctx.roleCodes.includes("DOCTOR")) {
     throw new ApiAuthError("A doctor account is required", 403);
   }
-  await requireStaffMfa();
+  if (ctx.user.status === "ACTIVE") await requireStaffMfa();
   return { ...ctx, doctorId: ctx.user.doctor.id };
 }
 

@@ -52,11 +52,13 @@ export function PaymentMethodPicker({
   amountMinor,
   currency,
   onCashConfirmed,
+  onBack,
 }: {
   appointmentId: string;
   amountMinor: number;
   currency: string;
   onCashConfirmed?: () => void;
+  onBack?: () => void;
 }) {
   const [provider, setProvider] = useState<Provider>("STRIPE");
   const router = useRouter();
@@ -129,12 +131,16 @@ export function PaymentMethodPicker({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Payment</h2>
-        <span className="text-lg font-semibold text-teal-800">{formatMoney(amountMinor, currency)}</span>
+    <div className="space-y-5 rounded-2xl border border-(--line) bg-white p-4 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">Step 7 of 8</p>
+          <h2 className="mt-1 text-xl font-semibold text-slate-900">Secure payment</h2>
+          <p className="mt-1 text-sm text-slate-600">Your appointment is held for 10 minutes while payment is verified.</p>
+        </div>
+        <span className="rounded-full bg-teal-50 px-3 py-1 text-lg font-bold text-teal-900">{formatMoney(amountMinor, currency)}</span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         {PROVIDERS.map((option) => (
           <label
             key={option.id}
@@ -153,21 +159,27 @@ export function PaymentMethodPicker({
                 setProvider(option.id);
               }}
             />
-            <div className="font-medium">{option.label}</div>
+            <div className="font-medium text-slate-900">{option.label}</div>
             <div className="mt-1 text-xs text-slate-500">{option.blurb}</div>
           </label>
         ))}
       </div>
+      <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+        {provider === "STRIPE" ? (
+          <><strong>Protected by Stripe.</strong> Your card details are entered into Stripe&apos;s secure, PCI-compliant checkout and are never stored by this clinic.</>
+        ) : provider === "ESEWA" ? (
+          <><strong>Handled by the eSewa payment gateway.</strong> You&apos;ll be redirected to eSewa&apos;s secure UAT checkout. We only receive the verified payment result.</>
+        ) : (
+          <><strong>Pay at the clinic.</strong> Your booking stays pending until reception records the cash payment.</>
+        )}
+      </div>
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => void pay()}
-        className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-      >
-        {pending ? "Preparing payment…" : provider === "CASH" ? "Reserve & pay at clinic" : provider === "STRIPE" ? "Continue to secure card payment" : `Pay ${formatMoney(amountMinor, currency)}`}
-      </button>
-      <p className="text-xs text-slate-500">Your card details are handled entirely by Stripe; this clinic never stores them.</p>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+        <button type="button" onClick={onBack} className="min-h-11 rounded-lg border border-slate-400 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50">Back</button>
+        <button type="button" disabled={pending} onClick={() => void pay()} className="min-h-11 rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 sm:min-w-64">
+          {pending ? "Preparing payment…" : provider === "CASH" ? "Reserve & pay at clinic" : provider === "STRIPE" ? "Continue to secure card payment" : `Continue with eSewa · ${formatMoney(amountMinor, currency)}`}
+        </button>
+      </div>
     </div>
   );
 }

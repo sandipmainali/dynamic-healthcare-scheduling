@@ -5,6 +5,7 @@ const items: PortalNavItem[] = [
   { href: "/admin", label: "Overview", icon: "dashboard", exact: true },
   { href: "/admin/departments", label: "Departments", icon: "department" },
   { href: "/admin/doctors", label: "Doctors", icon: "doctor" },
+  { href: "/admin/fees", label: "Consultation fees", icon: "desk" },
   { href: "/admin/staff-review", label: "Staff review", icon: "staff" },
   { href: "/admin/invitations", label: "Invitations", icon: "mail" },
   { href: "/admin/branding", label: "Sign-in page", icon: "image" },

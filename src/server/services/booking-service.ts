@@ -142,6 +142,13 @@ export class BookingService {
             },
             orderBy: { effectiveFrom: "desc" },
           });
+          if (!fee || fee.amountMinor <= 0) {
+            throw new DomainError(
+              "This visit type is not currently available for online booking. Please contact the clinic.",
+              409,
+              "FEE_NOT_CONFIGURED",
+            );
+          }
 
           const holdExpiresAt = new Date(this.clock().getTime() + HOLD_TTL_MS);
           const appointment = await tx.appointment.create({
@@ -160,8 +167,8 @@ export class BookingService {
               priority: input.priority ?? "ROUTINE",
               reason: input.reason,
               intakeAnswers: input.symptoms ? { symptoms: input.symptoms } : undefined,
-              consultationFeeMinor: fee?.amountMinor ?? 0,
-              feeCurrency: fee?.currency ?? "NPR",
+              consultationFeeMinor: fee.amountMinor,
+              feeCurrency: fee.currency,
               status: "HELD",
               statusHistory: { create: { toStatus: "HELD", reason: "Slot held", actorType: "SYSTEM" } },
               predictions: {

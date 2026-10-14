@@ -73,6 +73,40 @@ describe("PaymentService Stripe webhooks", () => {
   });
 });
 
+describe("PaymentService Stripe return sync", () => {
+  const retrieve = (value: unknown) => ({ checkout: { sessions: { retrieve: vi.fn().mockResolvedValue(value) } } });
+  const build = (stripeSession: unknown) => {
+    const db = {
+      payment: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          appointmentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          providerReference: "cs_test_123",
+          amountMinor: 150000,
+          currency: "NPR",
+          status: "PENDING",
+        }),
+      },
+    };
+    const booking = { confirmPaidAppointment: vi.fn().mockResolvedValue({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "CONFIRMED" }) };
+    const service = new PaymentService(db as never, booking as never);
+    (service as unknown as { stripe: () => unknown }).stripe = () => retrieve(stripeSession);
+    return { service, booking };
+  };
+
+  it("confirms the appointment when Stripe reports the session as paid", async () => {
+    const { service, booking } = build(session());
+    await expect(service.syncStripePayment("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).resolves.toMatchObject({ status: "CONFIRMED" });
+    expect(booking.confirmPaidAppointment).toHaveBeenCalledOnce();
+  });
+
+  it("does not confirm while the session is unpaid", async () => {
+    const { service, booking } = build(session({ payment_status: "unpaid", status: "open" }));
+    await expect(service.syncStripePayment("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).resolves.toMatchObject({ paymentStatus: "unpaid" });
+    expect(booking.confirmPaidAppointment).not.toHaveBeenCalled();
+  });
+});
+
 describe("PaymentService Stripe Checkout Elements session", () => {
   it("uses the appointment fee from the database and returns only the Checkout client secret", async () => {
     process.env.STRIPE_SECRET_KEY = "sk_test";
@@ -91,6 +125,7 @@ describe("PaymentService Stripe Checkout Elements session", () => {
     };
     const db = {
       appointment: { findUniqueOrThrow: vi.fn().mockResolvedValue(appointment) },
+      user: { findUnique: vi.fn().mockResolvedValue({ email: "patient@example.com" }) },
       payment: {
         findUnique: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }),
@@ -112,6 +147,7 @@ describe("PaymentService Stripe Checkout Elements session", () => {
         return_url: `https://clinic.example/appointments/${appointment.id}?checkout=success`,
         payment_method_types: ["card"],
         client_reference_id: appointment.id,
+        customer_email: "patient@example.com",
       }),
       { idempotencyKey: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
     );

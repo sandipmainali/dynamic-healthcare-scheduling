@@ -30,6 +30,22 @@ export function StripePaymentReturn({
     const interval = window.setInterval(async () => {
       attempts += 1;
       try {
+        // Ask the server to verify with Stripe directly; the webhook may be delayed or absent.
+        const sync = await fetch("/api/v1/payments/stripe/sync", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ appointmentId }),
+        });
+        if (sync.ok) {
+          const value = (await sync.json()) as { status: string };
+          setStatus(value.status);
+          if (value.status === "CONFIRMED") {
+            window.clearInterval(interval);
+            router.refresh();
+            return;
+          }
+        }
         const response = await fetch(`/api/v1/appointments/${appointmentId}`, { credentials: "include", cache: "no-store" });
         if (response.ok) {
           const value = (await response.json()) as { status: string };

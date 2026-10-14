@@ -2,9 +2,28 @@ import { requireDoctorContext } from "@/src/server/auth/require-user";
 import { prisma } from "@/src/server/db";
 import { ClinicalStatusToggle } from "@/src/components/clinical-status-toggle";
 import { PortalShell, type PortalNavItem } from "@/src/components/portal-shell";
+import { AccountStatusCard } from "@/src/components/account-status-card";
 
 export default async function DoctorLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireDoctorContext();
+  const ctx = await requireDoctorContext({ allowInvited: true });
+  const isActive = ctx.user.status === "ACTIVE";
+  if (!isActive) {
+    return (
+      <PortalShell
+        portalLabel="Doctor portal"
+        navLabel="Doctor"
+        items={[
+          { href: "/doctor", label: "Dashboard", icon: "dashboard", exact: true },
+          { href: "/profile", label: "Professional profile", icon: "user" },
+        ]}
+        userName={`Dr. ${ctx.user.displayName ?? ctx.user.email}`}
+        userSubtitle="Activation pending"
+      >
+        <AccountStatusCard secondaryHref="/workspace" secondaryLabel="View account workspace" />
+      </PortalShell>
+    );
+  }
+
   const [doctor, unreadNotifications] = await Promise.all([
     prisma.doctor.findUniqueOrThrow({
       where: { id: ctx.doctorId },

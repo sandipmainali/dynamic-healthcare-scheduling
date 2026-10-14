@@ -441,6 +441,7 @@ export function BookingWizard() {
             amountMinor={heldAppointment.consultationFeeMinor}
             currency={heldAppointment.feeCurrency}
             onCashConfirmed={() => goTo("Confirmed")}
+            onBack={() => goTo("Review")}
           />
           <p className="text-xs text-slate-700">Reference {heldAppointment.reference}. Your slot is held for 10 minutes.</p>
         </div>

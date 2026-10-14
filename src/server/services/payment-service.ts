@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Payment, PrismaClient } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
 import { BookingService } from "@/src/server/services/booking-service";
@@ -69,6 +69,9 @@ export class PaymentService {
       where: { id: appointmentId },
       include: { department: true },
     });
+    if (appointment.consultationFeeMinor <= 0) {
+      throw new DomainError("The appointment fee is not configured. Please contact the clinic.", 409, "FEE_NOT_CONFIGURED");
+    }
     if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
       throw new DomainError("Appointment is not awaiting payment");
     }
@@ -90,8 +93,9 @@ export class PaymentService {
       },
     });
     await this.booking.markPendingPayment(appointment.id, payment.id);
-    const successUrl = `${process.env.NEXT_PUBLIC_APP_URL}/appointments/${appointment.id}?paid=1`;
-    const failureUrl = `${process.env.NEXT_PUBLIC_APP_URL}/appointments/${appointment.id}?paid=0`;
+    // eSewa appends "?data=<base64>" itself, so this URL must not already contain a query string.
+    const successUrl = `${this.appUrl()}/api/v1/payments/webhooks/esewa`;
+    const failureUrl = `${this.appUrl()}/appointments/${appointment.id}?payment=failed`;
     return {
       checkoutUrl: "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
       paymentId: payment.id,
@@ -113,13 +117,52 @@ export class PaymentService {
     };
   }
 
-  async handleEsewaWebhook(payload: { transaction_uuid?: string; status?: string; signature?: string }) {
-    if (!payload.transaction_uuid) throw new DomainError("transaction_uuid is required", 400);
-    if (payload.status && payload.status !== "COMPLETE") {
-      return { ignored: true, status: payload.status };
+  private verifyEsewaSignature(payload: Record<string, string>) {
+    const secret = process.env.ESEWA_SECRET;
+    const signedFields = payload.signed_field_names?.split(",").filter(Boolean) ?? ["transaction_code", "status", "total_amount", "transaction_uuid", "product_code", "signed_field_names"];
+    if (!secret || !payload.signature || !payload.signed_field_names) return false;
+    const message = signedFields.map((field) => `${field}=${payload[field] ?? ""}`).join(",");
+    const expected = createHmac("sha256", secret).update(message).digest("base64");
+    const actualBuffer = Buffer.from(payload.signature);
+    const expectedBuffer = Buffer.from(expected);
+    return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
+  }
+
+  private async verifyEsewaStatus(payment: Payment) {
+    const merchant = process.env.ESEWA_MERCHANT_CODE;
+    const endpoint = process.env.ESEWA_STATUS_URL ?? "https://rc.esewa.com.np/api/epay/transaction/status/";
+    if (!merchant) throw new DomainError("eSewa is not configured", 503, "PAYMENTS_DISABLED");
+    const url = new URL(endpoint);
+    url.searchParams.set("product_code", merchant);
+    url.searchParams.set("total_amount", (payment.amountMinor / 100).toFixed(2));
+    url.searchParams.set("transaction_uuid", payment.providerReference);
+    const response = await fetch(url, { method: "GET", cache: "no-store" });
+    if (!response.ok) throw new DomainError("Unable to verify the eSewa payment status", 502, "PAYMENT_PROVIDER_ERROR");
+    const body = (await response.json()) as { status?: string; transaction_uuid?: string; total_amount?: string; product_code?: string };
+    if (
+      body.status !== "COMPLETE" ||
+      body.transaction_uuid !== payment.providerReference ||
+      body.product_code !== merchant ||
+      Number(body.total_amount) !== Number((payment.amountMinor / 100).toFixed(2))
+    ) {
+      return false;
     }
+    return true;
+  }
+
+  async handleEsewaWebhook(payload: Record<string, string>) {
+    if (!payload.transaction_uuid) throw new DomainError("transaction_uuid is required", 400);
     const payment = await this.db.payment.findUnique({ where: { providerReference: payload.transaction_uuid } });
     if (!payment) throw new DomainError("Payment row missing for eSewa transaction", 404);
+    if (payment.status === "PAID") return { appointmentId: payment.appointmentId, status: "CONFIRMED", duplicate: true };
+    if (!this.verifyEsewaSignature(payload)) {
+      await this.db.payment.update({ where: { id: payment.id }, data: { status: "FAILED", providerPayload: { state: "INVALID_SIGNATURE" } } });
+      throw new DomainError("Invalid eSewa payment signature", 400, "INVALID_PAYMENT_SIGNATURE");
+    }
+    if (!(await this.verifyEsewaStatus(payment))) {
+      await this.db.payment.update({ where: { id: payment.id }, data: { status: "FAILED", providerPayload: { state: payload.status ?? "NOT_COMPLETE" } } });
+      return { appointmentId: payment.appointmentId, status: "PAYMENT_FAILED" };
+    }
     const appointment = await this.booking.confirmPaidAppointment(payment.id);
     return { appointmentId: appointment.id, status: appointment.status };
   }
@@ -186,6 +229,8 @@ export class PaymentService {
       return this.existingStripeCheckout(replay);
     }
     const appUrl = this.appUrl();
+    // Checkout Elements keeps `canConfirm` false until the session has a customer email.
+    const patientUser = await this.db.user.findUnique({ where: { id: patientUserId }, select: { email: true } });
 
     // Persist a local payment intent before calling Stripe. If the browser retries the same
     // request, the idempotency key yields the same Checkout Session rather than another charge.
@@ -213,6 +258,7 @@ export class PaymentService {
           ui_mode: "elements",
           return_url: `${appUrl}/appointments/${appointment.id}?checkout=success`,
           client_reference_id: appointment.id,
+          ...(patientUser?.email ? { customer_email: patientUser.email } : {}),
           // Keep PHI out of Stripe metadata. The opaque payment ID links the signed Stripe event
           // to our own ledger without exposing a patient ID, symptoms, or clinical reason.
           metadata: { appointmentId: appointment.id, paymentId: payment.id },
@@ -316,6 +362,34 @@ export class PaymentService {
       }
     }
     return { expired };
+  }
+
+  /**
+   * Server-to-server reconciliation used when the browser returns from Stripe. It asks Stripe
+   * directly for the Checkout Session, so a payment is confirmed even if the webhook is delayed
+   * or not reachable (e.g. local development). The confirmation path is the same idempotent
+   * one the webhook uses, so both can run without double-confirming.
+   */
+  async syncStripePayment(appointmentId: string) {
+    const payment = await this.db.payment.findFirst({
+      where: { appointmentId, provider: "STRIPE", providerReference: { startsWith: "cs_" } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!payment) throw new DomainError("No card payment found for this appointment", 404);
+    if (payment.status === "PAID") return { appointmentId, status: "CONFIRMED", paymentStatus: "paid" };
+    const session = await this.stripe().checkout.sessions.retrieve(payment.providerReference);
+    if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
+      return { appointmentId, status: "PENDING_PAYMENT", paymentStatus: session.payment_status, sessionStatus: session.status };
+    }
+    if (
+      session.amount_total !== payment.amountMinor ||
+      session.currency?.toUpperCase() !== payment.currency ||
+      session.client_reference_id !== payment.appointmentId
+    ) {
+      throw new DomainError("Stripe payment details do not match the appointment", 409, "PAYMENT_MISMATCH");
+    }
+    const appointment = await this.booking.confirmPaidAppointment(payment.id);
+    return { appointmentId: appointment.id, status: appointment.status, paymentStatus: session.payment_status };
   }
 
   private async findStripePayment(session: Stripe.Checkout.Session) {
