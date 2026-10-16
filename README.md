@@ -5,7 +5,7 @@ Production-oriented **Next.js API** for dynamic booking, hold/lock concurrency, 
 ## What this backend already does
 
 - **RBAC**: SUPERADMIN, ADMIN, DOCTOR, RECEPTIONIST, PATIENT
-- **Slot hold + exclusion constraint**: `HELD` for 10 minutes, then payment, then `CONFIRMED`
+- **Slot hold + exclusion constraint**: `HELD`/`PENDING_PAYMENT` for 10 minutes, then payment, then `CONFIRMED`
 - **Doctor row lock** (`SELECT … FOR UPDATE`) plus PostgreSQL `EXCLUDE USING gist` to stop double booking
 - **Duration heuristic** (stand-in for the Python ML service) using visit type, age, and priority
 - **Recommendations** across a department (engine suggests, patient chooses)
@@ -58,10 +58,27 @@ Also: `HELD|PENDING_PAYMENT → EXPIRED|CANCELLED`, `CONFIRMED → CANCELLED|RES
 
 ## How to run and test
 
-1. Copy env and start Postgres:
+1. Configure the database and start Postgres:
+
+`DATABASE_URL` is required because Prisma uses it to create the application's PostgreSQL
+connection. Booking transactions, slot locking, fee resolution, payment records, availability
+queries, and integration tests all depend on this connection.
+
+For local Docker development, use:
+
+```dotenv
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/healthcare_scheduling?schema=public"
+DIRECT_URL="postgresql://postgres:postgres@localhost:5432/healthcare_scheduling?schema=public"
+```
+
+For Supabase, copy the transaction pooler URL into `DATABASE_URL` and the direct session URL
+into `DIRECT_URL` from **Project Settings → Database → Connect**. Use the pooler URL for the
+running application and the direct URL for migrations. Keep passwords out of source control and
+do not commit a real `.env` file.
+
+Then start local Postgres:
 
 ```bash
-copy .env.example .env
 docker compose up -d
 ```
 
@@ -90,6 +107,7 @@ npx vitest run tests/integration
 
 ```bash
 npm run dev
+# GET http://localhost:3000/api/v1/health/live
 # GET http://localhost:3000/api/v1/health
 # GET /api/v1/departments
 # GET /api/v1/doctors?departmentId=<id>
@@ -100,6 +118,8 @@ npm run dev
 Authenticated routes require a **Supabase session cookie**. Until Auth is wired, run booking tests against the database through `BookingService` (integration tests) rather than HTTP.
 
 Cron: `POST /api/v1/jobs/expire-holds` with header `x-cron-secret` every minute.
+Vercel deployments use the checked-in `vercel.json` schedules; Vercel sends `GET` with
+`Authorization: Bearer $CRON_SECRET`.
 
 ## Next work (frontend + remaining backend)
 
@@ -120,6 +140,17 @@ accepted from browser input. Production super-admin bootstrap is a one-time
 operational action with no default credential. See the
 [engineering progress report](docs/PROJECT_PROGRESS.md) for the current
 implementation, evidence, pitch summary, and release backlog.
+
+## Production deployment
+
+The production baseline is documented in the
+[production release runbook](docs/PRODUCTION_RUNBOOK.md). It includes prerequisites, secret
+management, staging and production promotion, database migration ordering, health probes, release
+gates, and rollback. The repository also includes a multi-stage `Dockerfile` and a GitHub Actions
+workflow that validates pull requests and publishes commit-tagged images to GHCR from `main`.
+
+`/api/v1/health/live` is a process liveness check. `/api/v1/health` is a database readiness check
+and returns HTTP 503 when PostgreSQL is unavailable. Configure both in the hosting platform.
 
 ### Delivery status
 

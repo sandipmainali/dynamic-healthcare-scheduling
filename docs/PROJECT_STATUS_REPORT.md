@@ -226,7 +226,7 @@ traditionally fail.
 | **Half-open interval semantics** | `'[)'` range means back-to-back appointments (10:00–10:25, 10:25–10:50) are legal | `postgres_integrity.sql:47-54` |
 | **Exclusion-violation translation** | `isExclusionConstraintViolation` checks **three** error shapes — `P2004`, `meta.code === "23P01"`, and `meta.driverAdapterError.cause.code === "23P01"` — because Prisma 7's driver adapter nests SQLSTATE one level deeper | `booking-service.ts:37-48` |
 | **One visit per patient per doctor per local day** | Same-day check computed in the **doctor's** timezone via `localDayRangeInTimeZone`, not UTC | `booking-service.ts:99-127`; timezone logic unit-tested including the +05:45 Kathmandu offset |
-| **Slot holds with TTL** | `HELD` + `holdExpiresAt = now + HOLD_TTL_SECONDS` (default 600s), reaped by a cron job | `booking-service.ts:167-176`, `jobs/expire-holds` |
+| **Slot holds with TTL** | `HELD` + `holdExpiresAt = now + HOLD_TTL_SECONDS` (default 600s/10 minutes), reaped by a cron job | `booking-service.ts`, `jobs/expire-holds` |
 | **Idempotent booking** | `appointments.request_id` is unique; replay returns the existing appointment rather than creating a second | `booking-service.ts:62-63` |
 | **Fee resolution** | Effective-dated `ConsultationFee` lookup by `(doctor, department, visitType)` honouring `effectiveFrom <= now` and `effectiveTo IS NULL OR >= now`, newest wins; falls back to `0 / "NPR"` | `booking-service.ts:135-144` |
 | **Dynamic duration** | Per-doctor `VisitTypeDuration` (min/default/max) overrides clinic defaults, then a heuristic estimator adjusts for age >= 65 and priority, clamped 5–240 min | `booking-service.ts:81-95`, `duration-estimator.ts` |
@@ -1674,4 +1674,3 @@ or staging) → `Medium` (significant quality or correctness risk) → `Low` (po
 **Recommendation: continue development, do not release.** The engineering fundamentals are sound
 and the domain logic is genuinely well built. The gap is release discipline, not engineering
 capability.
-

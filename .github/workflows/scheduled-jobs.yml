@@ -1,0 +1,31 @@
+name: Scheduled jobs
+
+# Replaces Vercel Cron on the Hobby plan (daily-only). GitHub schedules run at most every 5 minutes
+# and may be delayed. Move to vercel.json crons on Pro for per-minute reliability.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call job endpoints
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL and CRON_SECRET repository secrets are required"; exit 1
+          fi
+          failed=0
+          for job in expire-holds expire-waitlist send-reminders process-outbox; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              --max-time 60 "$APP_URL/api/v1/jobs/$job") || code=000
+            echo "$job -> $code"
+            [ "$code" = "200" ] || failed=1
+          done
+          exit $failed

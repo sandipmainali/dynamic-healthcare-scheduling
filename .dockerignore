@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.env*
+coverage
+README.md
+docs
+tests
+*.log

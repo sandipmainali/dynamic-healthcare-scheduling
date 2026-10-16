@@ -14,3 +14,5 @@ export async function POST(request: Request) {
     return jsonError(error);
   }
 }
+
+export const GET = POST;
