@@ -96,6 +96,11 @@ enum VisitType {
   WALK_IN
 }
 
+enum FeeScope {
+  GLOBAL
+  DOCTOR
+}
+
 enum ActorType {
   USER
   SYSTEM
@@ -330,18 +335,21 @@ model DoctorDepartment {
 
 model ConsultationFee {
   id            String     @id @default(uuid()) @db.Uuid
-  doctorId      String     @map("doctor_id") @db.Uuid
-  departmentId  String     @map("department_id") @db.Uuid
+  scope         FeeScope   @default(DOCTOR)
+  doctorId      String?    @map("doctor_id") @db.Uuid
+  departmentId  String?    @map("department_id") @db.Uuid
   visitType     VisitType  @map("visit_type")
   amountMinor   Int        @map("amount_minor")
   currency      String     @default("NPR") @db.Char(3)
   effectiveFrom DateTime   @map("effective_from") @db.Date
   effectiveTo   DateTime?  @map("effective_to") @db.Date
-  doctor        Doctor     @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  department    Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  reasonCode    String     @default("ANNUAL_REVIEW") @map("reason_code") @db.VarChar(60)
+  reasonNote    String?    @map("reason_note") @db.VarChar(500)
+  doctor        Doctor?    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  department    Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 
-  @@unique([doctorId, departmentId, visitType, effectiveFrom])
-  @@index([departmentId, visitType])
+  @@index([scope, visitType, effectiveFrom])
+  @@index([doctorId, departmentId, visitType, effectiveFrom])
   @@map("consultation_fees")
 }
 

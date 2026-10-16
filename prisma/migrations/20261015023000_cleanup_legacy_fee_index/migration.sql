@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS "consultation_fees_doctor_id_department_id_visit_type_effect_idx";

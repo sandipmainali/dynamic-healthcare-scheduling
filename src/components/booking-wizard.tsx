@@ -30,6 +30,10 @@ const VISIT_TYPES: { id: string; label: string; hint: string }[] = [
 const STEPS = ["Department", "Doctor", "Visit type", "Date & time", "Patient info", "Review", "Payment", "Confirmed"] as const;
 type Step = (typeof STEPS)[number];
 
+function localDateString(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
 function StepHeader({ current }: { current: Step }) {
   const currentIndex = STEPS.indexOf(current);
   return (
@@ -70,7 +74,7 @@ export function BookingWizard() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [departmentId, setDepartmentId] = useState("");
   const [doctorId, setDoctorId] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localDateString(new Date()));
   const [visitType, setVisitType] = useState("NEW");
   const [reason, setReason] = useState("");
   const [symptoms, setSymptoms] = useState("");

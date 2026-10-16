@@ -2,6 +2,8 @@ import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType
 import { BookingConflictError, DomainError } from "@/src/server/errors";
 import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
 import { DEFAULT_VISIT_DURATIONS, DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
+import { resolveConsultationFee } from "@/src/server/services/fee-service";
+import { formatInTimeZone } from "date-fns-tz";
 
 /**
  * Appointment statuses that represent a booking the patient still has to keep, attend, or pay
@@ -132,15 +134,11 @@ export class BookingService {
           });
           if (blocked) throw new BookingConflictError("Selected time is blocked");
 
-          const fee = await tx.consultationFee.findFirst({
-            where: {
-              doctorId: input.doctorId,
-              departmentId: input.departmentId,
-              visitType: input.visitType,
-              effectiveFrom: { lte: this.clock() },
-              OR: [{ effectiveTo: null }, { effectiveTo: { gte: this.clock() } }],
-            },
-            orderBy: { effectiveFrom: "desc" },
+          const fee = await resolveConsultationFee(tx, {
+            doctorId: input.doctorId,
+            departmentId: input.departmentId,
+            visitType: input.visitType,
+            appointmentDate: input.startsAt,
           });
           if (!fee || fee.amountMinor <= 0) {
             throw new DomainError(
@@ -208,23 +206,35 @@ export class BookingService {
   async expireHolds() {
     const now = this.clock();
     const held = await this.db.appointment.findMany({
-      // Checkout must not turn a ten-minute reservation into an indefinite slot lock.
+      // Checkout must not turn a time-limited reservation into an indefinite slot lock.
       // `holdExpiresAt` is deliberately retained while the appointment is awaiting payment.
       where: { status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
-      select: { id: true, status: true },
+      select: { id: true, status: true, doctorId: true, startsAt: true, doctor: { select: { consultationTimezone: true } } },
     });
+    const released: typeof held = [];
     for (const row of held) {
-      await this.db.$transaction(async (tx) => {
-        await tx.appointment.update({
-          where: { id: row.id },
+      const expired = await this.db.$transaction(async (tx) => {
+        const updated = await tx.appointment.updateMany({
+          where: { id: row.id, status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
           data: { status: AppointmentStatus.EXPIRED, version: { increment: 1 } },
         });
+        if (updated.count !== 1) return false;
         await tx.appointmentStatusHistory.create({
           data: { appointmentId: row.id, fromStatus: row.status, toStatus: "EXPIRED", actorType: "SYSTEM", reason: "Payment hold timeout" },
         });
+        return true;
       });
+      if (expired) released.push(row);
     }
-    return held.length;
+    const { WaitlistService } = await import("@/src/server/services/waitlist-service");
+    const waitlist = new WaitlistService(this.db, this.clock);
+    for (const row of released) {
+      const preferredDate = new Date(
+        `${formatInTimeZone(row.startsAt, row.doctor.consultationTimezone, "yyyy-MM-dd")}T00:00:00.000Z`,
+      );
+      await waitlist.notifyNext(row.doctorId, preferredDate);
+    }
+    return released.length;
   }
 
   async markPendingPayment(appointmentId: string, paymentId: string) {

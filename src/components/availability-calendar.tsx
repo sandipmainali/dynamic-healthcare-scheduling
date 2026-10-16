@@ -6,13 +6,26 @@ import { api, formatWhen } from "@/src/lib/api";
 type CalendarDate = { date: string; available: boolean; slotCount: number };
 type Slot = { startsAt: string; endsAt: string; estimatedMinutes: number };
 
-function toDateLabel(iso: string) {
+function toDateLabel(iso: string, today: string) {
   const date = new Date(`${iso}T00:00:00`);
+  const todayDate = new Date(`${today}T00:00:00`);
+  const dayOffset = Math.round((date.getTime() - todayDate.getTime()) / 86_400_000);
   return {
-    weekday: date.toLocaleDateString(undefined, { weekday: "short" }),
+    weekday:
+      dayOffset === 0
+        ? "Today"
+        : dayOffset === 1
+          ? "Tomorrow"
+          : dayOffset === 2
+            ? "In 2 days"
+            : date.toLocaleDateString(undefined, { weekday: "short" }),
     day: date.toLocaleDateString(undefined, { day: "numeric" }),
     month: date.toLocaleDateString(undefined, { month: "short" }),
   };
+}
+
+function localDateString(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
 /**
@@ -24,7 +37,7 @@ function toDateLabel(iso: string) {
 export function AvailabilityCalendar({
   doctorId,
   visitType = "NEW",
-  days = 14,
+  days = 7,
   onSelectSlot,
   selectedSlot,
   onAvailabilityChecked,
@@ -36,7 +49,7 @@ export function AvailabilityCalendar({
   selectedSlot?: Slot | null;
   onAvailabilityChecked?: (hasAnyAvailableDate: boolean) => void;
 }) {
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = useMemo(() => localDateString(new Date()), []);
   const [dates, setDates] = useState<CalendarDate[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -108,10 +121,10 @@ export function AvailabilityCalendar({
         {loadingDates ? (
           <p className="text-sm text-slate-500">Loading calendar…</p>
         ) : (
-          dates.map((row) => {
-            const label = toDateLabel(row.date);
-            const isSelected = selectedDate === row.date;
-            return (
+          dates.filter((row) => row.available).map((row) => {
+              const label = toDateLabel(row.date, today);
+              const isSelected = selectedDate === row.date;
+              return (
               <button
                 key={row.date}
                 type="button"
@@ -131,8 +144,8 @@ export function AvailabilityCalendar({
                 <span className="text-lg font-semibold">{label.day}</span>
                 <span className="text-xs">{label.month}</span>
               </button>
-            );
-          })
+              );
+            })
         )}
         {!loadingDates && dates.every((row) => !row.available) ? (
           <p className="self-center text-sm text-slate-600">No open dates in the next {days} days.</p>

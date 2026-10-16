@@ -1,5 +1,5 @@
 import { getDay } from "date-fns";
-import { fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { AvailabilityNotFoundError } from "@/src/server/errors";
 import { dateToWallTime } from "@/src/server/lib/wall-time";
@@ -16,6 +16,7 @@ export class AvailabilityService {
   constructor(
     private readonly db: PrismaClient,
     private readonly estimator = new DurationEstimator(),
+    private readonly clock: () => Date = () => new Date(),
   ) {}
 
   async listSlots(doctorId: string, localDate: string, visitType: VisitType = "NEW"): Promise<AvailableSlot[]> {
@@ -42,6 +43,8 @@ export class AvailabilityService {
 
     const rangeStart = fromZonedTime(`${localDate}T00:00:00`, doctor.consultationTimezone);
     const rangeEnd = fromZonedTime(`${localDate}T23:59:59.999`, doctor.consultationTimezone);
+    const now = this.clock();
+    const todayInDoctorTimezone = formatInTimeZone(now, doctor.consultationTimezone, "yyyy-MM-dd");
     const [appointments, blocks] = await Promise.all([
       this.db.appointment.findMany({
         where: {
@@ -81,7 +84,10 @@ export class AvailabilityService {
       ) {
         const slotEnd = new Date(cursor.getTime() + estimatedMinutes * 60_000);
         if (slotEnd > ruleEnd) break;
-        if (!unavailable.some((period) => period.startsAt < slotEnd && period.endsAt > cursor)) {
+        if (
+          (localDate !== todayInDoctorTimezone || cursor > now) &&
+          !unavailable.some((period) => period.startsAt < slotEnd && period.endsAt > cursor)
+        ) {
           slots.push({ startsAt: cursor, endsAt: slotEnd, estimatedMinutes, doctorId });
         }
       }
