@@ -1,18 +1,20 @@
 import type { PrismaClient } from "@/src/generated/prisma/client";
 import { AvailabilityService } from "@/src/server/services/availability-service";
+import { isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
 
 export class RecommendationService {
   constructor(private readonly db: PrismaClient) {}
 
   async recommend(input: { departmentId?: string; date: string; visitType?: "NEW" | "FOLLOW_UP" | "TELEHEALTH" | "PROCEDURE" | "ROUTINE_CHECKUP" | "WALK_IN"; limit?: number }) {
-    const doctors = await this.db.doctor.findMany({
-      where: {
-        active: true,
-        clinicalStatus: "AVAILABLE",
-        ...(input.departmentId ? { departments: { some: { departmentId: input.departmentId } } } : {}),
-      },
-      include: { user: true, departments: { include: { department: true } } },
-    });
+    const doctors = (
+      await this.db.doctor.findMany({
+        where: {
+          active: true,
+          ...(input.departmentId ? { departments: { some: { departmentId: input.departmentId } } } : {}),
+        },
+        include: { user: true, departments: { include: { department: true } } },
+      })
+    ).filter((doctor) => !isOpenEndedlyOffline(doctor, new Date()));
     const availability = new AvailabilityService(this.db);
     const visitType = input.visitType ?? "NEW";
     const recommendations = [];

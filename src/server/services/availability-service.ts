@@ -3,6 +3,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { AvailabilityNotFoundError } from "@/src/server/errors";
 import { dateToWallTime } from "@/src/server/lib/wall-time";
+import { activeStatusWindow, isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
 import { DEFAULT_VISIT_DURATIONS, DurationEstimator } from "@/src/server/services/duration-estimator";
 
 export type AvailableSlot = {
@@ -19,7 +20,16 @@ export class AvailabilityService {
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
-  async listSlots(doctorId: string, localDate: string, visitType: VisitType = "NEW"): Promise<AvailableSlot[]> {
+  /**
+   * `ignoreOfferForEntryId` lets a waitlisted patient see the slot reserved for them; every other
+   * caller sees an actively offered slot as taken, so the offer really is held for its time box.
+   */
+  async listSlots(
+    doctorId: string,
+    localDate: string,
+    visitType: VisitType = "NEW",
+    options: { ignoreOfferForEntryId?: string } = {},
+  ): Promise<AvailableSlot[]> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(localDate)) throw new Error("date must be YYYY-MM-DD");
     const date = new Date(`${localDate}T00:00:00.000Z`);
     const doctor = await this.db.doctor.findFirst({
@@ -27,7 +37,7 @@ export class AvailabilityService {
       include: { user: true },
     });
     if (!doctor) throw new AvailabilityNotFoundError("Doctor was not found");
-    if (doctor.clinicalStatus === "UNAVAILABLE" || doctor.clinicalStatus === "EMERGENCY") return [];
+    if (isOpenEndedlyOffline(doctor, this.clock())) return [];
 
     const rules = await this.db.availabilityRule.findMany({
       where: {
@@ -45,7 +55,7 @@ export class AvailabilityService {
     const rangeEnd = fromZonedTime(`${localDate}T23:59:59.999`, doctor.consultationTimezone);
     const now = this.clock();
     const todayInDoctorTimezone = formatInTimeZone(now, doctor.consultationTimezone, "yyyy-MM-dd");
-    const [appointments, blocks] = await Promise.all([
+    const [appointments, blocks, offers] = await Promise.all([
       this.db.appointment.findMany({
         where: {
           doctorId,
@@ -59,8 +69,23 @@ export class AvailabilityService {
         where: { doctorId, startsAt: { lt: rangeEnd }, endsAt: { gt: rangeStart } },
         select: { startsAt: true, endsAt: true },
       }),
+      this.db.waitlistEntry.findMany({
+        where: {
+          doctorId,
+          status: "NOTIFIED",
+          notifyExpiresAt: { gt: now },
+          offeredStartsAt: { lt: rangeEnd },
+          offeredEndsAt: { gt: rangeStart },
+          ...(options.ignoreOfferForEntryId ? { id: { not: options.ignoreOfferForEntryId } } : {}),
+        },
+        select: { offeredStartsAt: true, offeredEndsAt: true },
+      }),
     ]);
-    const unavailable = [...appointments, ...blocks];
+    const reserved = offers.flatMap((offer) =>
+      offer.offeredStartsAt && offer.offeredEndsAt ? [{ startsAt: offer.offeredStartsAt, endsAt: offer.offeredEndsAt }] : [],
+    );
+    const statusWindow = activeStatusWindow(doctor, now);
+    const unavailable = [...appointments, ...blocks, ...reserved, ...(statusWindow ? [statusWindow] : [])];
     const visitDuration = await this.db.visitTypeDuration.findUnique({
       where: { doctorId_visitType: { doctorId, visitType } },
     });
@@ -104,13 +129,12 @@ export class AvailabilityService {
   async listAvailableDates(doctorId: string, fromDate: string, days = 14, visitType: VisitType = "NEW") {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) throw new Error("fromDate must be YYYY-MM-DD");
     const start = new Date(`${fromDate}T00:00:00.000Z`);
-    const results: Array<{ date: string; available: boolean; slotCount: number }> = [];
-    for (let offset = 0; offset < days; offset += 1) {
-      const cursor = new Date(start.getTime() + offset * 86_400_000);
-      const localDate = cursor.toISOString().slice(0, 10);
-      const slots = await this.listSlots(doctorId, localDate, visitType);
-      results.push({ date: localDate, available: slots.length > 0, slotCount: slots.length });
-    }
-    return results;
+    return Promise.all(
+      Array.from({ length: days }, async (_, offset) => {
+        const localDate = new Date(start.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+        const slots = await this.listSlots(doctorId, localDate, visitType);
+        return { date: localDate, available: slots.length > 0, slotCount: slots.length };
+      }),
+    );
   }
 }

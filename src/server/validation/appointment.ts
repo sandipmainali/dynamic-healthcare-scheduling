@@ -83,10 +83,19 @@ export const doctorTransferRequestSchema = z.object({
   reason: z.string().trim().min(1, "Describe the patient's condition or reason for the transfer").max(1000),
 });
 
-export const doctorStatusSchema = z.object({
-  clinicalStatus: z.enum(["AVAILABLE", "BUSY", "UNAVAILABLE", "EMERGENCY"]),
-  reason: z.string().trim().max(500).optional(),
-});
+export const doctorStatusSchema = z
+  .object({
+    clinicalStatus: z.enum(["AVAILABLE", "BUSY", "UNAVAILABLE", "EMERGENCY"]),
+    reason: z.string().trim().max(500).optional(),
+    /** Minutes from now until the doctor is back. */
+    durationMinutes: z.number().int().min(5).max(1440).optional(),
+    /** Alternative to durationMinutes: an absolute return time. */
+    until: z.string().datetime({ offset: true }).optional(),
+  })
+  .refine((value) => value.clinicalStatus === "AVAILABLE" || value.durationMinutes !== undefined || value.until !== undefined, {
+    message: "Choose when you will be back",
+    path: ["durationMinutes"],
+  });
 
 export const createDoctorSchema = z.object({
   email: z.string().email(),
@@ -122,6 +131,7 @@ export const joinWaitlistSchema = z.object({
   preferredDate: z.string().date(),
   priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
   reason: z.string().trim().max(500).optional(),
+  currentAppointmentId: z.string().uuid().optional(),
 });
 
 export const availabilityRuleSchema = z.object({

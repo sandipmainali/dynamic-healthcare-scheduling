@@ -3,6 +3,7 @@ import { requirePatientContext } from "@/src/server/auth/require-user";
 import { prisma } from "@/src/server/db";
 import { StatusBadge } from "@/src/components/status-badge";
 import { formatWhen } from "@/src/lib/api";
+import { activeStatusWindow, effectiveStatus } from "@/src/server/lib/doctor-status";
 
 function StatCard({ label, value, href }: { label: string; value: number; href: string }) {
   return (
@@ -82,12 +83,19 @@ export default async function PatientDashboardPage() {
                 Running about {todaysAppointment.delayMinutes} minutes behind schedule.
               </p>
             ) : null}
-            {todaysAppointment.doctor.clinicalStatus === "UNAVAILABLE" || todaysAppointment.doctor.clinicalStatus === "EMERGENCY" ? (
-              <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">
-                Your doctor is temporarily {todaysAppointment.doctor.clinicalStatus === "EMERGENCY" ? "handling an emergency" : "unavailable"}. We
-                will notify you if your visit needs to be rescheduled.
-              </p>
-            ) : null}
+            {(() => {
+              const doctorStatus = effectiveStatus(todaysAppointment.doctor, now);
+              const window = activeStatusWindow(todaysAppointment.doctor, now);
+              if (doctorStatus === "AVAILABLE" || !window || todaysAppointment.startsAt >= window.endsAt) return null;
+              const text =
+                doctorStatus === "EMERGENCY" ? "handling an emergency" : doctorStatus === "BUSY" ? "running behind" : "temporarily unavailable";
+              return (
+                <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">
+                  Your doctor is {text} until about {formatWhen(window.endsAt.toISOString()).split(", ").pop()}. We will notify you if your visit needs to be
+                  rescheduled.
+                </p>
+              );
+            })()}
             <Link href={`/appointments/${todaysAppointment.id}`} className="inline-block text-sm text-teal-800">
               View details →
             </Link>

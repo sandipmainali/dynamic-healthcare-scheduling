@@ -157,6 +157,10 @@ export default async function AppointmentDetailPage({
         <AppointmentActions
           appointmentId={appointment.id}
           status={appointment.status}
+          doctorName={appointment.doctor.user.displayName ?? "your doctor"}
+          departmentName={appointment.department.name}
+          startsAt={appointment.startsAt.toISOString()}
+          paidMinor={appointment.payments.filter((p) => p.status === "PAID" && (p.provider === "STRIPE" || p.provider === "ESEWA")).reduce((sum, p) => sum + p.amountMinor, 0)}
           consultationFeeMinor={appointment.consultationFeeMinor}
           feeCurrency={appointment.feeCurrency}
           offers={appointment.transferOffers.map((offer) => ({

@@ -27,13 +27,15 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function FeeManager({ doctors, departments, fees }: { doctors: Option[]; departments: Option[]; fees: Fee[] }) {
-  const [form, setForm] = useState({ scope: "GLOBAL", doctorId: doctors[0]?.id ?? "", departmentId: departments[0]?.id ?? "", visitType: "NEW", amount: "", effectiveFrom: today(), reasonCode: "ANNUAL_REVIEW", reasonNote: "" });
+export function FeeManager({ doctors, departments, fees }: { doctors: (Option & { departmentIds: string[] })[]; departments: Option[]; fees: Fee[] }) {
+  const firstDepartment = departments.find((row) => doctors.some((doctor) => doctor.departmentIds.includes(row.id))) ?? departments[0];
+  const [form, setForm] = useState({ scope: "GLOBAL", doctorId: doctors.find((doctor) => doctor.departmentIds.includes(firstDepartment?.id ?? ""))?.id ?? "", departmentId: firstDepartment?.id ?? "", visitType: "NEW", amount: "", effectiveFrom: today(), reasonCode: "ANNUAL_REVIEW", reasonNote: "" });
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Fee | null>(null);
   const [deleting, setDeleting] = useState(false);
   const isDoctorOverride = form.scope === "DOCTOR";
+  const departmentDoctors = doctors.filter((doctor) => doctor.departmentIds.includes(form.departmentId));
 
   useEffect(() => {
     if (!pendingDelete) return;
@@ -88,14 +90,14 @@ export function FeeManager({ doctors, departments, fees }: { doctors: Option[]; 
     <div className="space-y-6">
       <form onSubmit={save} className={`${ui.card} grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4`}>
         <label className={ui.label}>Fee level<select className={ui.input} value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}><option value="GLOBAL">Global default</option><option value="DOCTOR">Doctor override</option></select></label>
-        {isDoctorOverride ? <label className={ui.label}>Doctor<select className={ui.input} value={form.doctorId} onChange={(e) => setForm({ ...form, doctorId: e.target.value })}>{doctors.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label> : null}
-        {isDoctorOverride ? <label className={ui.label}>Department<select className={ui.input} value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })}>{departments.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label> : null}
+        {isDoctorOverride ? <label className={ui.label}>Department<select className={ui.input} value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value, doctorId: doctors.find((doctor) => doctor.departmentIds.includes(e.target.value))?.id ?? "" })}>{departments.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label> : null}
+        {isDoctorOverride ? <label className={ui.label}>Doctor<select className={ui.input} value={form.doctorId} disabled={!departmentDoctors.length} onChange={(e) => setForm({ ...form, doctorId: e.target.value })}>{departmentDoctors.length ? departmentDoctors.map((row) => <option key={row.id} value={row.id}>{row.name}</option>) : <option value="">No doctors in this department</option>}</select></label> : null}
         <label className={ui.label}>Visit type<select className={ui.input} value={form.visitType} onChange={(e) => setForm({ ...form, visitType: e.target.value })}>{visitTypes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <label className={ui.label}>Fee (NPR)<input className={ui.input} type="number" min="1" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
         <label className={ui.label}>Effective from<input className={ui.input} type="date" min={today()} required value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} /></label>
         <label className={ui.label}>Reason<select className={ui.input} value={form.reasonCode} onChange={(e) => setForm({ ...form, reasonCode: e.target.value })}>{reasonCodes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <label className={ui.label}>Notes (optional)<input className={ui.input} value={form.reasonNote} onChange={(e) => setForm({ ...form, reasonNote: e.target.value })} /></label>
-        <div className="sm:col-span-2 lg:col-span-4"><button className={ui.primary} disabled={saving}>{saving ? "Scheduling…" : "Schedule fee"}</button>{message ? <p role="status" className="mt-2 text-sm text-slate-700">{message}</p> : null}</div>
+        <div className="sm:col-span-2 lg:col-span-4"><button className={ui.primary} disabled={saving || (isDoctorOverride && !form.doctorId)}>{saving ? "Scheduling…" : "Schedule fee"}</button>{message ? <p role="status" className="mt-2 text-sm text-slate-700">{message}</p> : null}</div>
       </form>
       <div className={`${ui.card} overflow-hidden`}>
         <div className="border-b border-(--line) p-5"><h2 className="font-semibold">Current and upcoming fee schedule</h2><p className="mt-1 text-sm text-slate-600">Doctor overrides take precedence over the global default for the same visit type.</p></div>

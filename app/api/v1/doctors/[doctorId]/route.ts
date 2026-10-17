@@ -1,6 +1,7 @@
 import { prisma } from "@/src/server/db";
 import { jsonError, jsonOk } from "@/src/server/http";
 import { AvailabilityNotFoundError } from "@/src/server/errors";
+import { effectiveStatus } from "@/src/server/lib/doctor-status";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,8 @@ export async function GET(_request: Request, context: { params: Promise<{ doctor
       licenseNo: doctor.licenseNo,
       specialization: doctor.specialization,
       education: doctor.education,
-      clinicalStatus: doctor.clinicalStatus,
+      clinicalStatus: effectiveStatus(doctor, new Date()),
+      photoUrl: doctor.photoUrl,
       defaultDurationMinutes: doctor.defaultDurationMinutes,
       departments: doctor.departments.map((row) => row.department),
       fees: doctor.fees,

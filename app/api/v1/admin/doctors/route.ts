@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/server/db";
 import { jsonError, jsonOk } from "@/src/server/http";
+import { effectiveStatus } from "@/src/server/lib/doctor-status";
 import { requireRole } from "@/src/server/auth/require-user";
 import { createDoctorSchema } from "@/src/server/validation/appointment";
 import { AdminDoctorService } from "@/src/server/services/admin-doctor-service";
@@ -25,7 +26,7 @@ export async function GET() {
         email: doctor.user.email,
         status: doctor.user.status,
         licenseNo: doctor.licenseNo,
-        clinicalStatus: doctor.clinicalStatus,
+        clinicalStatus: effectiveStatus(doctor, new Date()),
         specialization: doctor.specialization,
         departments: doctor.departments.map((row) => row.department.name),
       })),

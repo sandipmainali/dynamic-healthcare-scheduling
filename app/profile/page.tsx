@@ -12,6 +12,7 @@ type Profile = {
   roles: string[];
   doctor: {
     licenseNo: string;
+    photoUrl: string | null;
     education: string | null;
     specialization: string | null;
     experienceYears: number | null;

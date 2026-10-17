@@ -1,46 +1,53 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { api, formatWhen } from "@/src/lib/api";
+import { api } from "@/src/lib/api";
 
 type CalendarDate = { date: string; available: boolean; slotCount: number };
 type Slot = { startsAt: string; endsAt: string; estimatedMinutes: number };
 
-function toDateLabel(iso: string, today: string) {
-  const date = new Date(`${iso}T00:00:00`);
-  const todayDate = new Date(`${today}T00:00:00`);
-  const dayOffset = Math.round((date.getTime() - todayDate.getTime()) / 86_400_000);
-  return {
-    weekday:
-      dayOffset === 0
-        ? "Today"
-        : dayOffset === 1
-          ? "Tomorrow"
-          : dayOffset === 2
-            ? "In 2 days"
-            : date.toLocaleDateString(undefined, { weekday: "short" }),
-    day: date.toLocaleDateString(undefined, { day: "numeric" }),
-    month: date.toLocaleDateString(undefined, { month: "short" }),
-  };
-}
+const QUICK_DAYS = 3;
 
 function localDateString(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
+function addDays(iso: string, count: number) {
+  const date = new Date(`${iso}T00:00:00`);
+  date.setDate(date.getDate() + count);
+  return localDateString(date);
+}
+
+function parts(iso: string, today: string) {
+  const date = new Date(`${iso}T00:00:00`);
+  const offset = Math.round((date.getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000);
+  return {
+    relative: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : date.toLocaleDateString(undefined, { weekday: "short" }),
+    weekday: date.toLocaleDateString(undefined, { weekday: "long" }),
+    day: date.getDate(),
+    month: date.toLocaleDateString(undefined, { month: "short" }),
+    long: date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
+  };
+}
+
+function period(slot: Slot) {
+  const hour = new Date(slot.startsAt).getHours();
+  return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+}
+
 /**
- * Calendar-first schedule picker: renders a strip of upcoming dates and only lets the user
- * click a date the doctor is actually open on (no more guessing a date and getting an empty
- * slot list). Selecting a date loads that day's real time slots underneath. Used both by the
- * doctor to preview what patients will see, and by the patient booking wizard.
+ * Date and time picker. Shows today plus the next two days as always-visible cards (with an
+ * explicit "No times" state instead of silently hiding them), surfaces the next available date
+ * when those days are full, and tucks the rest of the window behind "More dates".
  */
 export function AvailabilityCalendar({
   doctorId,
   visitType = "NEW",
-  days = 7,
+  days = 28,
   onSelectSlot,
   selectedSlot,
   onAvailabilityChecked,
+  onDatesLoaded,
 }: {
   doctorId: string;
   visitType?: string;
@@ -48,10 +55,12 @@ export function AvailabilityCalendar({
   onSelectSlot?: (slot: Slot) => void;
   selectedSlot?: Slot | null;
   onAvailabilityChecked?: (hasAnyAvailableDate: boolean) => void;
+  onDatesLoaded?: (dates: CalendarDate[]) => void;
 }) {
   const today = useMemo(() => localDateString(new Date()), []);
   const [dates, setDates] = useState<CalendarDate[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loadingDates, setLoadingDates] = useState(true);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -72,7 +81,9 @@ export function AvailabilityCalendar({
         setDates(body.dates);
         const firstOpen = body.dates.find((row) => row.available);
         setSelectedDate(firstOpen?.date ?? null);
+        setShowMore(false);
         onAvailabilityChecked?.(Boolean(firstOpen));
+        onDatesLoaded?.(body.dates);
       })
       .catch((cause: Error) => {
         if (active) setError(cause.message);
@@ -83,9 +94,7 @@ export function AvailabilityCalendar({
     return () => {
       active = false;
     };
-    // onAvailabilityChecked is intentionally excluded: callers pass a fresh inline function each
-    // render, and including it would refetch the calendar on every parent re-render instead of
-    // only when the doctor/date-range/visit type actually changes.
+    // onAvailabilityChecked/onDatesLoaded are excluded: callers pass a fresh inline function every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doctorId, today, days, visitType]);
 
@@ -114,66 +123,119 @@ export function AvailabilityCalendar({
     };
   }, [doctorId, selectedDate, visitType]);
 
+  const byDate = useMemo(() => new Map(dates.map((row) => [row.date, row])), [dates]);
+  const quick = Array.from({ length: QUICK_DAYS }, (_, index) => addDays(today, index));
+  const quickAvailable = quick.some((date) => byDate.get(date)?.available);
+  const nextAvailable = dates.find((row) => row.available && !quick.includes(row.date));
+  const later = dates.filter((row) => row.available && !quick.includes(row.date));
+  const selectedIsLater = Boolean(selectedDate && !quick.includes(selectedDate));
+
+  function card(date: string, row: CalendarDate | undefined, highlight = false) {
+    const label = parts(date, today);
+    const open = Boolean(row?.available);
+    const isSelected = selectedDate === date;
+    return (
+      <button
+        key={date}
+        type="button"
+        disabled={!open}
+        aria-pressed={isSelected}
+        aria-label={`${label.long}, ${open ? `${row?.slotCount} times open` : "no times available"}`}
+        onClick={() => setSelectedDate(date)}
+        className={`flex min-h-20 flex-col items-center justify-center rounded-xl border px-2 py-3 text-center text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+          !open
+            ? "cursor-not-allowed border-(--line) bg-slate-50 text-slate-400"
+            : isSelected
+              ? "border-teal-700 bg-teal-800 text-white"
+              : highlight
+                ? "border-teal-600 bg-teal-50 text-teal-900 hover:border-teal-700"
+                : "border-(--line) bg-white text-slate-700 hover:border-teal-700"
+        }`}
+      >
+        <span className="text-xs font-semibold uppercase">{label.relative}</span>
+        <span className="text-base font-bold">{label.month} {label.day}</span>
+        <span className="text-xs">{open ? `${row?.slotCount} open` : "No times"}</span>
+      </button>
+    );
+  }
+
+  if (loadingDates) return <p className="text-sm text-slate-500" role="status">Loading availability…</p>;
+
+  const grouped = (["Morning", "Afternoon", "Evening"] as const)
+    .map((name) => ({ name, items: slots.filter((slot) => period(slot) === name) }))
+    .filter((group) => group.items.length);
+
   return (
     <div className="space-y-4">
-      {error ? <p className="text-sm text-rose-700">{error}</p> : null}
-      <div role="group" aria-label="Choose a date" className="flex gap-2 overflow-x-auto pb-2">
-        {loadingDates ? (
-          <p className="text-sm text-slate-500">Loading calendar…</p>
-        ) : (
-          dates.filter((row) => row.available).map((row) => {
-              const label = toDateLabel(row.date, today);
-              const isSelected = selectedDate === row.date;
-              return (
-              <button
-                key={row.date}
-                type="button"
-                disabled={!row.available}
-                aria-pressed={isSelected}
-                aria-label={`${label.weekday} ${label.month} ${label.day}${row.available ? `, ${row.slotCount} slots open` : ", unavailable"}`}
-                onClick={() => setSelectedDate(row.date)}
-                className={`flex w-16 shrink-0 flex-col items-center rounded-xl border px-2 py-3 text-sm transition ${
-                  !row.available
-                    ? "cursor-not-allowed border-(--line) bg-slate-50 text-slate-300"
-                    : isSelected
-                      ? "border-teal-700 bg-teal-800 text-white"
-                      : "border-(--line) bg-white text-slate-700 hover:border-teal-700"
-                }`}
-              >
-                <span className="text-xs uppercase">{label.weekday}</span>
-                <span className="text-lg font-semibold">{label.day}</span>
-                <span className="text-xs">{label.month}</span>
-              </button>
-              );
-            })
-        )}
-        {!loadingDates && dates.every((row) => !row.available) ? (
-          <p className="self-center text-sm text-slate-600">No open dates in the next {days} days.</p>
-        ) : null}
+      {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
+
+      <div role="group" aria-label="Choose a date" className="grid grid-cols-3 gap-2 sm:gap-3">
+        {quick.map((date) => card(date, byDate.get(date)))}
       </div>
-      {selectedDate ? (
+
+      {!quickAvailable ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+          {nextAvailable ? (
+            <>
+              <p className="font-semibold">No times in the next 3 days.</p>
+              <p className="mt-1">Next available: <strong>{parts(nextAvailable.date, today).long}</strong> ({nextAvailable.slotCount} open).</p>
+            </>
+          ) : (
+            <p className="font-semibold">No open dates in the next {days} days. Join the waitlist below and we will notify you.</p>
+          )}
+        </div>
+      ) : null}
+
+      {later.length ? (
         <div>
-          <p className="mb-2 text-sm font-medium text-slate-700">Times on {formatWhen(`${selectedDate}T00:00:00.000Z`).split(",")[0]}</p>
+          <button
+            type="button"
+            aria-expanded={showMore || selectedIsLater}
+            onClick={() => setShowMore((value) => !value)}
+            className="min-h-11 text-sm font-semibold text-teal-800 underline underline-offset-2"
+          >
+            {showMore || selectedIsLater ? "Hide later dates" : `More dates (${later.length} available)`}
+          </button>
+          {showMore || selectedIsLater ? (
+            <div role="group" aria-label="Later dates" className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+              {later.map((row) => card(row.date, row, !quickAvailable && row.date === nextAvailable?.date))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {selectedDate ? (
+        <div aria-live="polite">
+          <p className="mb-2 text-sm font-semibold text-slate-800">Times on {parts(selectedDate, today).long}</p>
           {loadingSlots ? (
             <p className="text-sm text-slate-500">Loading times…</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {slots.map((slot) => (
-                <li key={slot.startsAt}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectSlot?.(slot)}
-                    aria-pressed={selectedSlot?.startsAt === slot.startsAt}
-                    className={`rounded-lg border px-3 py-1.5 text-sm ${
-                      selectedSlot?.startsAt === slot.startsAt ? "border-teal-700 bg-teal-50 text-teal-900" : "border-(--line) bg-white"
-                    }`}
-                  >
-                    {new Date(slot.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </button>
-                </li>
+          ) : grouped.length ? (
+            <div className="space-y-3">
+              {grouped.map((group) => (
+                <div key={group.name}>
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{group.name}</p>
+                  <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                    {group.items.map((slot) => {
+                      const chosen = selectedSlot?.startsAt === slot.startsAt;
+                      return (
+                        <li key={slot.startsAt}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectSlot?.(slot)}
+                            aria-pressed={chosen}
+                            className={`min-h-11 w-full rounded-lg border px-2 text-sm font-medium ${chosen ? "border-teal-700 bg-teal-800 text-white" : "border-(--line) bg-white hover:border-teal-700"}`}
+                          >
+                            {new Date(slot.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               ))}
-              {!slots.length ? <li className="text-sm text-slate-600">No open slots this date.</li> : null}
-            </ul>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">No open slots this date.</p>
           )}
         </div>
       ) : null}

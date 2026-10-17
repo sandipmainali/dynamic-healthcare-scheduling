@@ -17,6 +17,7 @@ export function NotificationBell({ initialUnread = 0, inboxHref = "/notification
   const [items, setItems] = useState<Item[]>([]);
   const [open, setOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const previous = useRef(initialUnread);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -36,6 +37,15 @@ export function NotificationBell({ initialUnread = 0, inboxHref = "/notification
       /* offline: keep the last known state */
     }
   }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(refresh);
+  }, [refresh]);
+
+  function toggle() {
+    if (!open) void refresh().finally(() => setLoaded(true));
+    setOpen((value) => !value);
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -84,7 +94,7 @@ export function NotificationBell({ initialUnread = 0, inboxHref = "/notification
       <button
         ref={trigger}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         aria-expanded={open}
         aria-haspopup="true"
         aria-controls="notification-panel"
@@ -114,7 +124,9 @@ export function NotificationBell({ initialUnread = 0, inboxHref = "/notification
               </button>
             ) : null}
           </div>
-          {items.length === 0 ? (
+          {items.length === 0 && !loaded ? (
+            <p role="status" className="px-4 py-6 text-center text-sm text-slate-700">Loading…</p>
+          ) : items.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-slate-700">You&apos;re all caught up.</p>
           ) : (
             <ul className="max-h-96 divide-y divide-slate-200 overflow-y-auto">

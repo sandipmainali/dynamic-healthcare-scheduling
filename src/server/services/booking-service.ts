@@ -1,9 +1,11 @@
 import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { BookingConflictError, DomainError } from "@/src/server/errors";
 import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
+import { activeStatusWindow, isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
 import { DEFAULT_VISIT_DURATIONS, DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
 import { resolveConsultationFee } from "@/src/server/services/fee-service";
 import { formatInTimeZone } from "date-fns-tz";
+import { quotePatientRefund } from "@/src/lib/refund-policy";
 
 /**
  * Appointment statuses that represent a booking the patient still has to keep, attend, or pay
@@ -36,7 +38,7 @@ const HOLD_TTL_MS = Number(process.env.HOLD_TTL_SECONDS ?? 600) * 1000;
  * code at `meta.driverAdapterError.cause.code` rather than the older top-level `meta.code`,
  * so both shapes are checked to stay resilient to Prisma client/engine changes.
  */
-function isExclusionConstraintViolation(error: unknown): boolean {
+export function isExclusionConstraintViolation(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const prismaError = error as {
     code?: string;
@@ -69,12 +71,16 @@ export class BookingService {
             where: {
               id: input.doctorId,
               active: true,
-              clinicalStatus: { in: ["AVAILABLE", "BUSY"] },
               departments: { some: { departmentId: input.departmentId } },
             },
             include: { user: true },
           });
           if (!doctor) throw new DomainError("Doctor is not available for this department");
+          if (isOpenEndedlyOffline(doctor, this.clock())) throw new DomainError("Doctor is not available for this department");
+          const statusWindow = activeStatusWindow(doctor, this.clock());
+          if (statusWindow && input.startsAt < statusWindow.endsAt) {
+            throw new DomainError("The doctor is not taking appointments at this time. Please choose a later slot.", 409, "DOCTOR_STATUS_WINDOW");
+          }
 
           const patient = await tx.patient.findUniqueOrThrow({ where: { id: input.patientId } });
           const age = patient.dateOfBirth
@@ -331,11 +337,30 @@ export class BookingService {
     });
   }
 
-  async cancel(appointmentId: string, actorUserId?: string, reason = "Cancelled by patient") {
+  async cancel(appointmentId: string, actorUserId?: string, reason = "Cancelled by patient", options: { applyPatientRefundPolicy?: boolean } = {}) {
     return this.db.$transaction(async (tx) => {
       const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
       if (["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(appointment.status)) {
         throw new DomainError("Appointment cannot be cancelled");
+      }
+      if (options.applyPatientRefundPolicy) {
+        const now = this.clock();
+        // Card/wallet payments only; cash is settled at the desk and has nothing to refund online.
+        const paid = await tx.payment.findMany({ where: { appointmentId, status: "PAID", provider: { in: ["STRIPE", "ESEWA"] } } });
+        for (const payment of paid) {
+          const quote = quotePatientRefund(appointment.startsAt, now, payment.amountMinor);
+          if (quote.tier === "NONE") continue;
+          await tx.payment.update({
+            where: { id: payment.id },
+            data: {
+              status: quote.tier === "FULL" ? "REFUNDED" : "PARTIALLY_REFUNDED",
+              providerPayload: {
+                ...((payment.providerPayload as Record<string, unknown> | null) ?? {}),
+                refund: { amountMinor: quote.refundMinor, percent: quote.percent, requestedAt: now.toISOString(), policy: "PATIENT_CANCELLATION", processed: false },
+              },
+            },
+          });
+        }
       }
       const updated = await tx.appointment.update({
         where: { id: appointmentId },
@@ -358,7 +383,7 @@ export class BookingService {
   async confirmAttendance(appointmentId: string, attending: boolean, actorUserId?: string) {
     const appointment = await this.db.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
     if (appointment.status !== "CONFIRMED") throw new DomainError("Attendance can only be confirmed for CONFIRMED visits");
-    if (!attending) return this.cancel(appointmentId, actorUserId, "Patient declined reminder");
+    if (!attending) return this.cancel(appointmentId, actorUserId, "Patient declined reminder", { applyPatientRefundPolicy: true });
     return this.db.appointment.update({
       where: { id: appointmentId },
       data: { attendanceConfirmedAt: this.clock(), version: { increment: 1 } },

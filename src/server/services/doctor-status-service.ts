@@ -6,6 +6,7 @@ import { BookingService } from "@/src/server/services/booking-service";
 /** Minimum notice before any rebooked slot, and how far ahead we search for one. */
 const TRANSFER_LEAD_MS = 30 * 60_000;
 const TRANSFER_SEARCH_DAYS = 14;
+const MAX_STATUS_WINDOW_MS = 24 * 3_600_000;
 
 export class DoctorStatusService {
   constructor(
@@ -32,11 +33,29 @@ export class DoctorStatusService {
     return null;
   }
 
-  async setStatus(doctorId: string, clinicalStatus: "AVAILABLE" | "BUSY" | "UNAVAILABLE" | "EMERGENCY", actorUserId?: string, reason?: string) {
-    const doctor = await this.db.doctor.update({
+  async setStatus(
+    doctorId: string,
+    clinicalStatus: "AVAILABLE" | "BUSY" | "UNAVAILABLE" | "EMERGENCY",
+    actorUserId?: string,
+    reason?: string,
+    until?: Date,
+  ) {
+    const now = this.clock();
+    if (clinicalStatus !== "AVAILABLE") {
+      if (!until || until <= now) throw new DomainError("Choose when you will be back (a future time)", 400, "STATUS_UNTIL_REQUIRED");
+      if (until.getTime() - now.getTime() > MAX_STATUS_WINDOW_MS) {
+        throw new DomainError("A status can last at most 24 hours. Use Schedule blocks for longer leave.", 400, "STATUS_WINDOW_TOO_LONG");
+      }
+    }
+    const window = clinicalStatus === "AVAILABLE" ? null : { until: until! };
+    await this.db.doctor.update({
       where: { id: doctorId },
-      data: { clinicalStatus },
-      include: { departments: true },
+      data: {
+        clinicalStatus,
+        statusUntil: window?.until ?? null,
+        statusReason: window ? reason ?? null : null,
+        statusChangedAt: now,
+      },
     });
     await this.db.auditLog.create({
       data: {
@@ -44,35 +63,66 @@ export class DoctorStatusService {
         entityType: "doctor",
         entityId: doctorId,
         actorUserId,
-        after: { clinicalStatus, reason },
+        after: { clinicalStatus, reason, until: window?.until.toISOString() ?? null },
       },
     });
-    if (clinicalStatus === "EMERGENCY" || clinicalStatus === "UNAVAILABLE") {
-      return this.offerTransfers(doctorId, actorUserId, reason);
-    }
-    return { doctorId, clinicalStatus, offersCreated: 0 };
+    if (!window) return { doctorId, clinicalStatus, statusUntil: null, offersCreated: 0, patientsNotified: 0 };
+    const outcome =
+      clinicalStatus === "BUSY"
+        ? await this.notifyDelayed(doctorId, window.until)
+        : await this.offerTransfers(doctorId, window.until, actorUserId, reason);
+    return { doctorId, clinicalStatus, statusUntil: window.until.toISOString(), ...outcome };
   }
 
-  private async offerTransfers(doctorId: string, actorUserId?: string, reason?: string) {
+  /** How many patients a status window would touch; shown to the doctor before they confirm. */
+  async previewImpact(doctorId: string, until: Date) {
+    return { affectedPatients: (await this.affectedAppointments(doctorId, until)).length };
+  }
+
+  /** Appointments the status window actually touches: starting inside it, or already waiting. */
+  private affectedAppointments(doctorId: string, until: Date) {
     const now = this.clock();
-    const upcoming = await this.db.appointment.findMany({
+    return this.db.appointment.findMany({
       where: {
         doctorId,
         status: { in: ["CONFIRMED", "PENDING_PAYMENT", "HELD", "CHECKED_IN"] },
-        // Checked-in patients are already waiting; everyone else must still be in the future.
-        OR: [{ status: "CHECKED_IN" }, { startsAt: { gte: now } }],
+        OR: [{ status: "CHECKED_IN" }, { startsAt: { gte: now, lt: until } }],
       },
       include: { patient: true, department: true },
       orderBy: { startsAt: "asc" },
     });
+  }
+
+  /** Busy: appointments are kept, but patients inside the window are told about the delay. */
+  private async notifyDelayed(doctorId: string, until: Date) {
+    const affected = await this.affectedAppointments(doctorId, until);
+    let patientsNotified = 0;
+    for (const appointment of affected) {
+      if (!appointment.patient.userId) continue;
+      await this.db.notification.create({
+        data: {
+          userId: appointment.patient.userId,
+          channel: "IN_APP",
+          templateKey: "appointment-doctor-delayed",
+          payload: { appointmentId: appointment.id, until: until.toISOString(), actions: ["WAIT", "RESCHEDULE", "CANCEL"] },
+          outbox: { create: { topic: "notification.send", payload: { appointmentId: appointment.id } } },
+        },
+      });
+      patientsNotified += 1;
+    }
+    return { offersCreated: 0, patientsNotified };
+  }
+
+  private async offerTransfers(doctorId: string, until: Date, actorUserId?: string, reason?: string) {
+    const upcoming = await this.affectedAppointments(doctorId, until);
     const availability = new AvailabilityService(this.db);
     let offersCreated = 0;
+    let patientsNotified = 0;
     for (const appointment of upcoming) {
       const peers = await this.db.doctor.findMany({
         where: {
           id: { not: doctorId },
           active: true,
-          clinicalStatus: "AVAILABLE",
           departments: { some: { departmentId: appointment.departmentId } },
         },
       });
@@ -82,6 +132,10 @@ export class DoctorStatusService {
         const slots = await availability.listSlots(peer.id, date, appointment.visitType);
         const slot = slots[0];
         if (!slot) continue;
+        await this.db.transferOffer.updateMany({
+          where: { appointmentId: appointment.id, status: "OFFERED" },
+          data: { status: "SUPERSEDED" },
+        });
         await this.db.transferOffer.create({
           data: {
             appointmentId: appointment.id,
@@ -96,6 +150,7 @@ export class DoctorStatusService {
           },
         });
         if (appointment.patient.userId) {
+          patientsNotified += 1;
           await this.db.notification.create({
             data: {
               userId: appointment.patient.userId,
@@ -117,21 +172,22 @@ export class DoctorStatusService {
         break;
       }
       if (!offered && appointment.patient.userId) {
+        patientsNotified += 1;
         await this.db.notification.create({
           data: {
             userId: appointment.patient.userId,
             channel: "IN_APP",
             templateKey: "appointment-doctor-unavailable",
-            payload: { appointmentId: appointment.id, reason, actions: ["REFUND", "RESCHEDULE"] },
+            payload: { appointmentId: appointment.id, until: until.toISOString(), actions: ["REFUND", "RESCHEDULE"] },
             outbox: { create: { topic: "notification.send", payload: { appointmentId: appointment.id } } },
           },
         });
       }
     }
     await this.db.auditLog.create({
-      data: { action: "doctor.transfer.offers", entityType: "doctor", entityId: doctorId, actorUserId, after: { offersCreated } },
+      data: { action: "doctor.transfer.offers", entityType: "doctor", entityId: doctorId, actorUserId, after: { offersCreated, patientsNotified } },
     });
-    return { doctorId, offersCreated };
+    return { offersCreated, patientsNotified };
   }
 
   /**

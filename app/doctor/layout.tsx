@@ -3,6 +3,7 @@ import { prisma } from "@/src/server/db";
 import { ClinicalStatusToggle } from "@/src/components/clinical-status-toggle";
 import { PortalShell, type PortalNavItem } from "@/src/components/portal-shell";
 import { AccountStatusCard } from "@/src/components/account-status-card";
+import { activeStatusWindow, effectiveStatus } from "@/src/server/lib/doctor-status";
 
 export default async function DoctorLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireDoctorContext({ allowInvited: true });
@@ -48,8 +49,15 @@ export default async function DoctorLayout({ children }: { children: React.React
       items={items}
       userName={`Dr. ${ctx.user.displayName ?? ctx.user.email}`}
       userSubtitle={primaryDepartment}
+      avatarUrl={doctor.photoUrl}
       unreadNotifications={unreadNotifications}
-      headerExtra={<ClinicalStatusToggle doctorId={ctx.doctorId} initialStatus={doctor.clinicalStatus} />}
+      headerExtra={
+        <ClinicalStatusToggle
+          doctorId={ctx.doctorId}
+          initialStatus={effectiveStatus(doctor, new Date())}
+          initialUntil={activeStatusWindow(doctor, new Date())?.endsAt.toISOString() ?? null}
+        />
+      }
     >
       {children}
     </PortalShell>

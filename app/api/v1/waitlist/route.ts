@@ -20,6 +20,8 @@ export async function GET() {
         preferredDate: entry.preferredDate.toISOString().slice(0, 10),
         offeredStartsAt: entry.offeredStartsAt?.toISOString() ?? null,
         notifyExpiresAt: entry.notifyExpiresAt?.toISOString() ?? null,
+        currentAppointmentId: entry.currentAppointmentId,
+        currentStartsAt: entry.currentAppointment?.startsAt.toISOString() ?? null,
         doctorName: entry.doctor.user.displayName,
         departmentName: entry.department.name,
         createdAt: entry.createdAt.toISOString(),
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
       preferredDate: parsed.data.preferredDate,
       priority: parsed.data.priority,
       reason: parsed.data.reason,
+      currentAppointmentId: parsed.data.currentAppointmentId,
     });
     return jsonOk({ id: entry.id, status: entry.status }, 201);
   } catch (error) {

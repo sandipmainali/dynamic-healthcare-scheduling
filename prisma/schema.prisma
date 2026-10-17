@@ -277,6 +277,10 @@ model Doctor {
   consultationTimezone   String               @default("Asia/Kathmandu") @map("consultation_timezone") @db.VarChar(64)
   defaultDurationMinutes Int                  @default(25) @map("default_duration_minutes")
   clinicalStatus         DoctorClinicalStatus @default(AVAILABLE) @map("clinical_status")
+  /// When a non-AVAILABLE status stops applying; afterwards the doctor reads as AVAILABLE again.
+  statusUntil            DateTime?            @map("status_until") @db.Timestamptz(6)
+  statusReason           String?              @map("status_reason") @db.VarChar(500)
+  statusChangedAt        DateTime?            @map("status_changed_at") @db.Timestamptz(6)
   education              String?              @db.VarChar(255)
   specialization         String?              @db.VarChar(160)
   experienceYears        Int?                 @map("experience_years")
@@ -423,6 +427,7 @@ model Appointment {
   intakeFiles            IntakeFile[]
   consultationNoteRecord ConsultationNote?
   documents              MedicalDocument[]
+  earlierWaitlistEntries WaitlistEntry[]            @relation("WaitlistCurrentAppointment")
 
   @@index([doctorId, startsAt])
   @@index([patientId, startsAt])
@@ -518,9 +523,13 @@ model WaitlistEntry {
   offeredStartsAt        DateTime?           @map("offered_starts_at") @db.Timestamptz(6)
   offeredEndsAt          DateTime?           @map("offered_ends_at") @db.Timestamptz(6)
   resultingAppointmentId String?             @unique @map("resulting_appointment_id") @db.Uuid
+  /// Set for "earlier appointment" entries: the patient already holds this later booking and only
+  /// wants to be moved up. It is kept until an earlier slot is accepted.
+  currentAppointmentId   String?             @map("current_appointment_id") @db.Uuid
   reason                 String?             @db.VarChar(500)
   createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  currentAppointment     Appointment?        @relation("WaitlistCurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
   patient                Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor                 Doctor              @relation(fields: [doctorId], references: [id], onDelete: Cascade)
   department             Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
@@ -528,6 +537,7 @@ model WaitlistEntry {
   @@index([doctorId, preferredDate, status, priorityScore])
   @@index([patientId, status])
   @@index([status, notifyExpiresAt])
+  @@index([currentAppointmentId])
   @@map("waitlist_entries")
 }
 

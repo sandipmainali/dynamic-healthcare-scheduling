@@ -41,6 +41,7 @@ type Props = {
   items: PortalNavItem[];
   userName: string;
   userSubtitle: string;
+  avatarUrl?: string | null;
   headerExtra?: React.ReactNode;
   unreadNotifications?: number;
   children: React.ReactNode;
@@ -54,7 +55,7 @@ function initials(name: string) {
  * Shared responsive shell for the staff portals (admin, doctor): persistent sidebar on desktop, slide-over
  * drawer on mobile, skip link, labelled landmarks and `aria-current` on the active route (WCAG 2.2 AA).
  */
-export function PortalShell({ portalLabel, navLabel, items, userName, userSubtitle, headerExtra, unreadNotifications = 0, children }: Props) {
+export function PortalShell({ portalLabel, navLabel, items, userName, userSubtitle, avatarUrl, headerExtra, unreadNotifications = 0, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -116,9 +117,14 @@ export function PortalShell({ portalLabel, navLabel, items, userName, userSubtit
   const account = (
     <div className="border-t border-(--line) p-3">
       <div className="flex items-center gap-3 px-2 py-2">
-        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">
-          {initials(userName)}
-        </span>
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">
+            {initials(userName)}
+          </span>
+        )}
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-900">{userName}</p>
           <p className="truncate text-xs text-slate-600">{userSubtitle}</p>
