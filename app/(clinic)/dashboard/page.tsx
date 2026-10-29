@@ -4,6 +4,11 @@ import { prisma } from "@/src/server/db";
 import { StatusBadge } from "@/src/components/status-badge";
 import { formatWhen } from "@/src/lib/api";
 import { activeStatusWindow, effectiveStatus } from "@/src/server/lib/doctor-status";
+import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
+import { countPatientAppointmentsAwaitingPayment } from "@/src/server/services/patient-appointment-list";
+import { DashboardRefresh } from "@/src/components/dashboard-refresh";
+
+export const dynamic = "force-dynamic";
 
 function StatCard({ label, value, href }: { label: string; value: number; href: string }) {
   return (
@@ -22,15 +27,14 @@ function StatCard({ label, value, href }: { label: string; value: number; href: 
 export default async function PatientDashboardPage() {
   const ctx = await requirePatientContext();
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfToday = new Date(startOfToday.getTime() + 24 * 3600_000);
+  const { start: startOfToday, end: endOfToday } = localDayRangeInTimeZone(now, "Asia/Kathmandu");
 
   const [upcomingCount, completedCount, pendingPaymentCount, unreadCount, todaysAppointment, recentNotifications, sharedNotesCount] = await Promise.all([
     prisma.appointment.count({
       where: { patientId: ctx.patientId, status: { in: ["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"] }, startsAt: { gte: now } },
     }),
     prisma.appointment.count({ where: { patientId: ctx.patientId, status: "COMPLETED" } }),
-    prisma.appointment.count({ where: { patientId: ctx.patientId, status: { in: ["HELD", "PENDING_PAYMENT"] } } }),
+    countPatientAppointmentsAwaitingPayment(prisma, ctx.patientId, now),
     prisma.notification.count({ where: { userId: ctx.user.id, readAt: null } }),
     prisma.appointment.findFirst({
       where: {
@@ -47,6 +51,7 @@ export default async function PatientDashboardPage() {
 
   return (
     <div className="space-y-6">
+      <DashboardRefresh />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Welcome back, {ctx.user.displayName?.split(" ")[0] ?? "there"} 👋</h1>

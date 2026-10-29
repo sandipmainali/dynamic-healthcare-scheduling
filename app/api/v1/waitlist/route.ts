@@ -45,7 +45,6 @@ export async function POST(request: Request) {
       departmentId: parsed.data.departmentId,
       visitType: parsed.data.visitType,
       preferredDate: parsed.data.preferredDate,
-      priority: parsed.data.priority,
       reason: parsed.data.reason,
       currentAppointmentId: parsed.data.currentAppointmentId,
     });

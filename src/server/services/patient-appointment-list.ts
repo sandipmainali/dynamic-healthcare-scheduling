@@ -22,10 +22,37 @@ function upcomingWhere(now: Date): Prisma.AppointmentWhereInput {
   return {
     OR: [
       { status: { in: ["CHECKED_IN", "IN_CONSULTATION"] } },
-      { status: { in: ["PENDING_PAYMENT", "CONFIRMED"] }, endsAt: { gt: now } },
-      { status: "HELD", holdExpiresAt: { gt: now } },
+      { status: "CONFIRMED", endsAt: { gt: now } },
+      {
+        status: { in: ["HELD", "PENDING_PAYMENT"] },
+        holdExpiresAt: { gt: now },
+      },
     ],
   };
+}
+
+export function isAwaitingPayment(
+  appointment: { consultationFeeMinor: number; payments: { amountMinor: number; status: string }[] },
+) {
+  const paidMinor = appointment.payments
+    .filter((payment) => payment.status === "PAID")
+    .reduce((sum, payment) => sum + payment.amountMinor, 0);
+  return paidMinor < appointment.consultationFeeMinor;
+}
+
+export async function countPatientAppointmentsAwaitingPayment(db: PrismaClient, patientId: string, now: Date) {
+  const appointments = await db.appointment.findMany({
+    where: {
+      patientId,
+      status: { in: ["HELD", "PENDING_PAYMENT"] },
+      holdExpiresAt: { gt: now },
+    },
+    select: {
+      consultationFeeMinor: true,
+      payments: { where: { status: "PAID" }, select: { amountMinor: true, status: true } },
+    },
+  });
+  return appointments.filter(isAwaitingPayment).length;
 }
 
 /** Cursor-paginated appointments. "history" is deliberately only queried when the patient asks for it. */

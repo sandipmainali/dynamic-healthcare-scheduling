@@ -10,6 +10,7 @@ import { MedicalDocumentService } from "@/src/server/services/medical-document-s
 import { VisitNote } from "@/src/components/visit-note";
 import { patientVisibleNoteSelect } from "@/src/server/services/consultation-note-service";
 import { StripePaymentReturn } from "@/src/components/stripe-payment-return";
+import { EarlierAppointmentRequest } from "@/src/components/earlier-appointment-request";
 
 export default async function AppointmentDetailPage({
   params,
@@ -44,6 +45,15 @@ export default async function AppointmentDetailPage({
     appointment.intakeAnswers && typeof appointment.intakeAnswers === "object" && "symptoms" in appointment.intakeAnswers
       ? String((appointment.intakeAnswers as { symptoms?: unknown }).symptoms ?? "")
       : null;
+  const paidMinor = appointment.payments
+    .filter((payment) => payment.status === "PAID")
+    .reduce((sum, payment) => sum + payment.amountMinor, 0);
+  const paymentStatus =
+    paidMinor >= appointment.consultationFeeMinor
+      ? "Paid"
+      : appointment.payments.some((payment) => payment.status === "PENDING" || payment.status === "AUTHORIZED")
+        ? "Awaiting payment"
+        : "Payment due";
 
   return (
     <div className="space-y-6">
@@ -84,6 +94,10 @@ export default async function AppointmentDetailPage({
             <dd>{formatMoney(appointment.consultationFeeMinor, appointment.feeCurrency)}</dd>
           </div>
           <div>
+            <dt className="text-slate-500">Payment</dt>
+            <dd>{paymentStatus}{paidMinor > 0 ? ` · ${formatMoney(paidMinor, appointment.feeCurrency)} received` : ""}</dd>
+          </div>
+          <div>
             <dt className="text-slate-500">Visit</dt>
             <dd>
               {appointment.visitType} · {appointment.priority}
@@ -103,6 +117,15 @@ export default async function AppointmentDetailPage({
           ) : null}
         </dl>
       </div>
+      {isOwner && appointment.status === "CONFIRMED" && appointment.startsAt > new Date() ? (
+        <EarlierAppointmentRequest
+          appointmentId={appointment.id}
+          doctorId={appointment.doctorId}
+          departmentId={appointment.departmentId}
+          visitType={appointment.visitType}
+          startsAt={appointment.startsAt.toISOString()}
+        />
+      ) : null}
       {appointment.reason || symptoms ? (
         <div className="rounded-2xl border border-(--line) bg-white p-6">
           <h2 className="font-semibold">Reason for visit</h2>
@@ -160,7 +183,7 @@ export default async function AppointmentDetailPage({
           doctorName={appointment.doctor.user.displayName ?? "your doctor"}
           departmentName={appointment.department.name}
           startsAt={appointment.startsAt.toISOString()}
-          paidMinor={appointment.payments.filter((p) => p.status === "PAID" && (p.provider === "STRIPE" || p.provider === "ESEWA")).reduce((sum, p) => sum + p.amountMinor, 0)}
+          paidMinor={paidMinor}
           consultationFeeMinor={appointment.consultationFeeMinor}
           feeCurrency={appointment.feeCurrency}
           offers={appointment.transferOffers.map((offer) => ({

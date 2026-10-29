@@ -6,8 +6,6 @@ export type AlternativeSlot = { doctorId: string; doctorName: string | null; sta
 
 type Props = {
   todayFull: boolean;
-  checked: boolean;
-  onCheckedChange: (value: boolean) => void;
   departmentName?: string;
   alternatives: AlternativeSlot[] | null;
   alternativesLoading: boolean;
@@ -22,8 +20,6 @@ type Props = {
  */
 export function EarlierSlotOptions({
   todayFull,
-  checked,
-  onCheckedChange,
   departmentName,
   alternatives,
   alternativesLoading,
@@ -37,23 +33,9 @@ export function EarlierSlotOptions({
           {todayFull ? "No more times today with this doctor" : "Need to be seen sooner?"}
         </h3>
         <p className="mt-1 text-sm text-slate-700">
-          Your later time is secured when you book it. If an earlier time opens up because someone cancels, we can offer it to you first.
+          After your appointment is confirmed, you can ask us to offer you an earlier time if one opens. Your booked time stays in place unless you accept the change.
         </p>
       </div>
-      <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-sm ring-1 ring-(--line)">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => onCheckedChange(event.target.checked)}
-          className="mt-0.5 h-5 w-5 accent-teal-800"
-        />
-        <span>
-          <span className="font-medium text-slate-900">Notify me if an earlier appointment becomes available</span>
-          <span className="mt-0.5 block text-xs text-slate-600">
-            You keep your booking until you accept. An offered time is held for you for 10 minutes, and you can decline at no cost.
-          </span>
-        </span>
-      </label>
       <div>
         <p className="text-sm font-medium text-slate-800">Other options</p>
         <button

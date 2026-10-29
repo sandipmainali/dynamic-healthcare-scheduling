@@ -19,7 +19,7 @@ type Provider = "STRIPE" | "ESEWA" | "CASH";
 const PROVIDERS: { id: Provider; label: string; blurb: string }[] = [
   { id: "STRIPE", label: "Card (Stripe)", blurb: "Pay securely by debit or credit card." },
   { id: "ESEWA", label: "eSewa", blurb: "Redirect to eSewa to pay from your wallet." },
-  { id: "CASH", label: "Pay at the clinic", blurb: "Reserve now, settle the bill at the reception desk." },
+  { id: "CASH", label: "Pay at the clinic", blurb: "Reserve now; pay at reception on your visit day before check-in." },
 ];
 
 /**
@@ -136,7 +136,11 @@ export function PaymentMethodPicker({
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">Step 7 of 8</p>
           <h2 className="mt-1 text-xl font-semibold text-slate-900">Secure payment</h2>
-          <p className="mt-1 text-sm text-slate-600">Your appointment is held for 10 minutes while payment is verified.</p>
+          <p className="mt-1 text-sm text-slate-600">
+            {provider === "CASH"
+              ? "Your cash reservation is held until the clinic's payment deadline. Pay at reception when you arrive."
+              : "Your appointment is held for 10 minutes while online payment is verified."}
+          </p>
         </div>
         <span className="rounded-full bg-teal-50 px-3 py-1 text-lg font-bold text-teal-900">{formatMoney(amountMinor, currency)}</span>
       </div>
@@ -170,7 +174,7 @@ export function PaymentMethodPicker({
         ) : provider === "ESEWA" ? (
           <><strong>Handled by the eSewa payment gateway.</strong> You&apos;ll be redirected to eSewa&apos;s secure UAT checkout. We only receive the verified payment result.</>
         ) : (
-          <><strong>Pay at the clinic.</strong> Your booking stays pending until reception records the cash payment.</>
+          <><strong>Pay at the clinic.</strong> Your booking stays pending until reception records the cash payment. We recommend arriving 15-20 minutes early; first visits may need extra registration time.</>
         )}
       </div>
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}

@@ -27,6 +27,7 @@ export type CreateBookingInput = {
   symptoms?: string;
   priority?: AppointmentPriority;
   actorUserId?: string;
+  waitlistEntryId?: string;
 };
 
 const HOLD_TTL_MS = Number(process.env.HOLD_TTL_SECONDS ?? 600) * 1000;
@@ -82,6 +83,21 @@ export class BookingService {
             throw new DomainError("The doctor is not taking appointments at this time. Please choose a later slot.", 409, "DOCTOR_STATUS_WINDOW");
           }
 
+          if (input.waitlistEntryId) {
+            const activeOffer = await tx.waitlistEntry.findFirst({
+              where: {
+                id: input.waitlistEntryId,
+                patientId: input.patientId,
+                doctorId: input.doctorId,
+                status: "NOTIFIED",
+                notifyExpiresAt: { gt: this.clock() },
+                offeredStartsAt: input.startsAt,
+              },
+              select: { id: true },
+            });
+            if (!activeOffer) throw new DomainError("This waiting-list offer has expired or is no longer available.", 409);
+          }
+
           const patient = await tx.patient.findUniqueOrThrow({ where: { id: input.patientId } });
           const age = patient.dateOfBirth
             ? Math.floor((this.clock().getTime() - patient.dateOfBirth.getTime()) / (365.25 * 24 * 3600_000))
@@ -103,6 +119,21 @@ export class BookingService {
             );
           if (estimatedMinutes < 5 || estimatedMinutes > 240) throw new DomainError("Invalid duration");
           const endsAt = new Date(input.startsAt.getTime() + estimatedMinutes * 60_000);
+
+          const reservedOffer = await tx.waitlistEntry.findFirst({
+            where: {
+              doctorId: input.doctorId,
+              status: "NOTIFIED",
+              notifyExpiresAt: { gt: this.clock() },
+              offeredStartsAt: { lt: endsAt },
+              offeredEndsAt: { gt: input.startsAt },
+              ...(input.waitlistEntryId ? { id: { not: input.waitlistEntryId } } : {}),
+            },
+            select: { id: true },
+          });
+          if (reservedOffer) {
+            throw new BookingConflictError("This time is reserved for a patient on the waiting list");
+          }
 
           // Industry-standard "one active visit per doctor per day" rule: a patient cannot hold a
           // second active booking with the same doctor on the same calendar day (in the doctor's
@@ -187,6 +218,12 @@ export class BookingService {
               },
             },
           });
+          if (input.waitlistEntryId) {
+            await tx.waitlistEntry.update({
+              where: { id: input.waitlistEntryId },
+              data: { status: "CONFIRMED", resultingAppointmentId: appointment.id },
+            });
+          }
           await tx.auditLog.create({
             data: {
               action: "appointment.hold",
@@ -243,7 +280,7 @@ export class BookingService {
     return released.length;
   }
 
-  async markPendingPayment(appointmentId: string, paymentId: string) {
+  async markPendingPayment(appointmentId: string, paymentId: string, holdExpiresAt?: Date) {
     return this.db.$transaction(async (tx) => {
       const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
       if (appointment.status === "PENDING_PAYMENT") return appointment;
@@ -253,7 +290,11 @@ export class BookingService {
       }
       const updated = await tx.appointment.update({
         where: { id: appointmentId },
-        data: { status: AppointmentStatus.PENDING_PAYMENT, version: { increment: 1 } },
+        data: {
+          status: AppointmentStatus.PENDING_PAYMENT,
+          ...(holdExpiresAt ? { holdExpiresAt } : {}),
+          version: { increment: 1 },
+        },
       });
       await tx.appointmentStatusHistory.create({
         data: {
@@ -270,6 +311,11 @@ export class BookingService {
 
   async confirmPaidAppointment(paymentId: string, actorUserId?: string) {
     return this.db.$transaction(async (tx) => {
+      const initial = await tx.payment.findUniqueOrThrow({
+        where: { id: paymentId },
+        select: { appointmentId: true },
+      });
+      await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${initial.appointmentId}::uuid FOR UPDATE`;
       const existing = await tx.payment.findUniqueOrThrow({
         where: { id: paymentId },
         include: { appointment: { include: { patient: true } } },
@@ -285,6 +331,25 @@ export class BookingService {
         data: { status: "PAID", paidAt: this.clock() },
         include: { appointment: { include: { patient: true } } },
       });
+      if (payment.provider === "CASH" && actorUserId) {
+        await tx.auditLog.create({
+          data: {
+            action: "payment.cash_received",
+            entityType: "payment",
+            entityId: payment.id,
+            actorUserId,
+            before: { status: existing.status },
+            after: {
+              appointmentId: payment.appointmentId,
+              provider: payment.provider,
+              status: payment.status,
+              amountMinor: payment.amountMinor,
+              currency: payment.currency,
+              paidAt: payment.paidAt?.toISOString(),
+            },
+          },
+        });
+      }
       const canConfirm = payment.appointment.status === "PENDING_PAYMENT" || payment.appointment.status === "HELD";
       const appointment = canConfirm
         ? await tx.appointment.update({
@@ -338,8 +403,9 @@ export class BookingService {
   }
 
   async cancel(appointmentId: string, actorUserId?: string, reason = "Cancelled by patient", options: { applyPatientRefundPolicy?: boolean } = {}) {
-    return this.db.$transaction(async (tx) => {
+    const cancelled = await this.db.$transaction(async (tx) => {
       const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+      await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${appointment.doctorId}::uuid FOR UPDATE`;
       if (["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(appointment.status)) {
         throw new DomainError("Appointment cannot be cancelled");
       }
@@ -378,6 +444,22 @@ export class BookingService {
       });
       return updated;
     });
+    const doctor = await this.db.doctor.findUnique({
+      where: { id: cancelled.doctorId },
+      select: { consultationTimezone: true },
+    });
+    if (doctor) {
+      const { WaitlistService } = await import("@/src/server/services/waitlist-service");
+      const waitlist = new WaitlistService(this.db, this.clock);
+      await waitlist.cancelForAppointment(appointmentId).catch((error: unknown) => {
+        console.error("waitlist.cancelForAppointment.failed", error);
+      });
+      const localDate = formatInTimeZone(cancelled.startsAt, doctor.consultationTimezone, "yyyy-MM-dd");
+      await waitlist.notifyNext(cancelled.doctorId, new Date(`${localDate}T00:00:00.000Z`)).catch((error: unknown) => {
+        console.error("waitlist.notifyNext.failed", error);
+      });
+    }
+    return cancelled;
   }
 
   async confirmAttendance(appointmentId: string, attending: boolean, actorUserId?: string) {

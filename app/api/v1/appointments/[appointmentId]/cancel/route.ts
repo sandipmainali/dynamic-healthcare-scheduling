@@ -3,7 +3,6 @@ import { z } from "zod";
 import { jsonError, jsonOk } from "@/src/server/http";
 import { requirePatientContext } from "@/src/server/auth/require-patient";
 import { BookingService } from "@/src/server/services/booking-service";
-import { WaitlistService } from "@/src/server/services/waitlist-service";
 import { DomainError } from "@/src/server/errors";
 
 export const runtime = "nodejs";
@@ -39,15 +38,6 @@ export async function POST(request: Request, context: { params: Promise<{ appoin
     const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId } });
     if (!appointment || appointment.patientId !== patient.patientId) throw new DomainError("Appointment not found", 404);
     const cancelled = await new BookingService(prisma).cancel(appointmentId, patient.user.id, reason, { applyPatientRefundPolicy: true });
-    const waitlist = new WaitlistService(prisma);
-    await waitlist.cancelForAppointment(appointmentId).catch((error) => {
-      console.error("waitlist.cancelForAppointment.failed", error);
-    });
-    // Cancelling frees capacity: see if a waitlisted patient for the same doctor/date can be seated.
-    const preferredDate = new Date(cancelled.startsAt.toISOString().slice(0, 10));
-    await waitlist.notifyNext(cancelled.doctorId, preferredDate).catch((error) => {
-      console.error("waitlist.notifyNext.failed", error);
-    });
     return jsonOk({ id: cancelled.id, status: cancelled.status });
   } catch (error) {
     return jsonError(error);

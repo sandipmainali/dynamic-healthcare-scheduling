@@ -10,17 +10,19 @@ Status: **IN PROGRESS**. Schema syntax validation passed. No database connection
 | Adjacent appointments may touch at boundary | Candidate overlap compares strict inequalities | '[)' range | Covered structurally, no executed DB check |
 | One active same-patient/doctor booking per local day | BookingService uses localDayRangeInTimeZone and doctor lock | No corresponding constraint | Applies only to this writer; transfers/moves differ; end helper returns last millisecond yet query uses lt |
 | Patient cannot overlap visits across doctors | None found | None | Policy unresolved, DB-003 |
-| Working hours/grid/active offer exclusive to patient | Availability displays these exclusions | No cross-table appointment invariant | Booking insertion omits rules/offers; APT-001 |
+| Working hours/grid/active offer exclusive to patient | Availability displays hours/grid/offers; booking insertion rejects active waitlist offers under the doctor lock | No cross-table appointment invariant | Active offers are serialized across the application booking and promotion paths; working-hours/grid enforcement at insertion and direct database writers remain open (APT-001) |
 | Idempotent booking | requestId replay before actor validation | Unique Appointment.requestId | Global replay unsafe when another key is known; APT-003 |
 | Legal appointment transitions | Service status checks | SQL trigger permits specific state changes, not inserts or history completeness | HELD→CONFIRMED service branch conflicts; APT-004 |
 | Positive duration and valid interval | Zod/service partial validation | appointment/block/rule checks in supplemental SQL | Not installed by migrate deploy alone |
 | Valid fees/payments | Fee/checkout services | Nonnegative amount/currency checks in supplemental SQL; fee scope check/partial uniques in Prisma migration | No refund accounting invariant or fee interval exclusion |
-| One queue/note/outbox per parent | Service upsert/create | Unique appointmentId/notificationId | Duplicated settlement can still create history/notification side effects |
+| One queue/note/outbox per parent | Service upsert/create | Unique appointmentId/notificationId | Settlement and reception check-in are serialized per appointment in those routes; other payment-provider callback paths still require provider idempotency testing |
 | No duplicate active waitlist requests/offers | Read-before-create/promote | No active-request/offer overlap uniqueness | WAIT-001 |
 | Offer validity at acceptance | Waitlist checks expiry before transaction; transfer does not | No expiry guard | WAIT-001 / SCH-003 |
 | Medical file ownership/attachment limits | Service counts/checks | FKs/storagePath unique; no per-patient limit or atomic attachment count assertion | PAT-003 |
 | Note patient/doctor match appointment | Service creates from appointment | Independent FKs, no composite agreement constraint | Test every writer; DB-003 |
 | Clinical/audit retention | Restrict/soft-delete patterns in some paths | Mixed Restrict/Cascade/SetNull | No approved retention/immutability policy; SEC-003 |
+
+Cash-at-clinic appointments stay `PENDING_PAYMENT` until reception records the cash. The cash reservation deadline defaults to 30 minutes after appointment start (`CASH_PAYMENT_GRACE_MINUTES`); the existing expiry job releases overdue holds. Cash settlement, appointment confirmation, queue creation, status history, notification enqueue, and the staff audit entry run in one transaction. Reception check-in separately locks the appointment and requires a paid balance before writing check-in/history/queue-arrival state. This does not replace financial receipt/fiscalization requirements that may apply to the clinic.
 
 The SQL overlap predicate excludes CANCELLED/NO_SHOW/RESCHEDULED/EXPIRED, so **COMPLETED still occupies its original interval**. That can preserve history but is different from a future-only capacity predicate. `CREATE EXTENSION btree_gist/pgcrypto` requires database privileges. SQL uses parameterized tagged raw query for doctor locking; no raw unsafe SQL input interpolation was found.
 

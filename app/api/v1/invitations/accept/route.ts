@@ -30,17 +30,19 @@ export async function POST() {
       throw new DomainError("Invitation has expired", 410);
     }
     const role = await prisma.role.upsert({ where: { code: invitation.role }, create: { code: invitation.role }, update: {} });
+    const metadataName = user.user_metadata?.full_name;
+    const displayName = typeof metadataName === "string" && metadataName.trim() ? metadataName.trim() : null;
     const appUser = await prisma.user.upsert({
       where: { authSubject: user.id },
       create: {
         id: user.id,
         authSubject: user.id,
         email: user.email,
-        displayName: user.user_metadata?.full_name ?? null,
+        displayName,
         status: "INVITED",
         updatedAt: new Date(),
       },
-      update: { email: user.email, displayName: user.user_metadata?.full_name ?? null },
+      update: { email: user.email, ...(displayName ? { displayName } : {}) },
     });
     await prisma.$transaction([
       prisma.userRole.upsert({ where: { userId_roleId: { userId: appUser.id, roleId: role.id } }, create: { userId: appUser.id, roleId: role.id }, update: {} }),

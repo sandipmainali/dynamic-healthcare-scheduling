@@ -125,8 +125,12 @@ Supabase establishes identity; Prisma user status/roles authorize access. Roles:
 
 - Patient: signup ? verification callback ? profile ? doctor/time selection ? hold ? payment path ? appointment/notes/documents.
 - Doctor: invitation/profile/review ? active status and MFA ? hours/blocks ? queue ? check-in/start/complete ? notes/referrals.
-- Reception: staff guard ? queue, assisted walk-in, cash confirmation, check-in.
+- Reception: staff guard ? responsive shared portal shell with sidebar/sign-out ? date-based appointment list, payment reconciliation, cash receipt confirmation, check-in.
+- Clinic cash reservations remain payment-pending until staff records the received cash; they expire at the configured grace period after the scheduled start. The default is 30 minutes (`CASH_PAYMENT_GRACE_MINUTES`). Reception records the payment and confirms the appointment atomically, with a receipt reference and audit entry. Patients should be advised to arrive about 15-20 minutes early (longer for first registration); clinic policy may vary. Payment collection is separate from clinical triage and must not delay emergency assessment.
+- The patient dashboard's awaiting-payment total counts only unexpired held/pending reservations with an outstanding balance; expired reservations and already-settled appointments are excluded. The patient dashboard refreshes on return to the tab and periodically while open.
 - Capacity changes: cancellation/expiry ? waitlist offer ? acceptance/expiry; an earlier-slot request can move an existing booking.
+
+When a selected doctor is full today, the booking calendar keeps later dates visible and offers other clinicians with openings today. After a later appointment is confirmed, the patient can optionally request an earlier time. The existing booking stays protected until the patient accepts a time-limited offer; declining or leaving the list does not cancel it. Waitlists are for routine scheduling, not clinical triage or emergency symptoms.
 
 [Data flow and partial-failure boundaries](docs/architecture/DATA_FLOW.md).
 

@@ -59,6 +59,8 @@ export function PortalShell({ portalLabel, navLabel, items, userName, userSubtit
   const pathname = usePathname();
   const router = useRouter();
   const [openPath, setOpenPath] = useState<string | null>(null);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [signOutPending, setSignOutPending] = useState(false);
   const open = openPath === pathname;
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -77,9 +79,21 @@ export function PortalShell({ portalLabel, navLabel, items, userName, userSubtit
   }, [open]);
 
   async function signOut() {
-    await createBrowserSupabase().auth.signOut();
-    router.push("/login");
-    router.refresh();
+    setSignOutError(null);
+    setSignOutPending(true);
+    try {
+      const { error } = await createBrowserSupabase().auth.signOut();
+      if (error) {
+        setSignOutError(`Sign out failed: ${error.message}`);
+        return;
+      }
+      router.push("/login");
+      router.refresh();
+    } catch (cause) {
+      setSignOutError(cause instanceof Error ? `Sign out failed: ${cause.message}` : "Sign out failed. Please try again.");
+    } finally {
+      setSignOutPending(false);
+    }
   }
 
   const isActive = (item: PortalNavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
@@ -132,11 +146,13 @@ export function PortalShell({ portalLabel, navLabel, items, userName, userSubtit
       </div>
       <button
         type="button"
+        disabled={signOutPending}
         onClick={() => void signOut()}
-        className="mt-1 flex min-h-11 w-full items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+        className="mt-1 flex min-h-11 w-full items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60"
       >
-        Sign out
+        {signOutPending ? "Signing out..." : "Sign out"}
       </button>
+      {signOutError ? <p role="alert" className="mt-2 px-2 text-xs text-rose-700">{signOutError}</p> : null}
     </div>
   );
 

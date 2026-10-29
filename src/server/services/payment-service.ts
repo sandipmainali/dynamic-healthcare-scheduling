@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Payment, PrismaClient } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
+import { getEnv } from "@/src/server/env";
 import { BookingService } from "@/src/server/services/booking-service";
 
 export class PaymentService {
@@ -33,29 +34,85 @@ export class PaymentService {
   }
 
   async createCashHold(appointmentId: string) {
-    const appointment = await this.db.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
-    if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
-      throw new DomainError("Appointment is not awaiting payment");
-    }
-    const payment = await this.db.payment.create({
-      data: {
-        appointmentId: appointment.id,
-        provider: "CASH",
-        providerReference: `cash-desk-${appointment.id}-${Date.now()}`,
-        status: "PENDING",
-        amountMinor: appointment.consultationFeeMinor,
-        currency: appointment.feeCurrency,
-        idempotencyKey: randomUUID(),
-      },
+    const graceMinutes = getEnv().CASH_PAYMENT_GRACE_MINUTES;
+    const payment = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId}::uuid FOR UPDATE`;
+      const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+      if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
+        throw new DomainError("Appointment is not awaiting payment");
+      }
+      if (appointment.holdExpiresAt && appointment.holdExpiresAt <= new Date()) {
+        throw new DomainError("The payment reservation has expired. Please contact the clinic.", 409, "HOLD_EXPIRED");
+      }
+      const graceDeadline = new Date(appointment.startsAt.getTime() + graceMinutes * 60_000);
+      if (graceDeadline <= new Date()) {
+        throw new DomainError("The clinic payment window has passed. Please contact reception.", 409, "CASH_WINDOW_EXPIRED");
+      }
+
+      const unsettledOnlinePayment = await tx.payment.findFirst({
+        where: {
+          appointmentId,
+          provider: { in: ["STRIPE", "ESEWA"] },
+          status: { in: ["PENDING", "AUTHORIZED"] },
+        },
+        select: { id: true },
+      });
+      if (unsettledOnlinePayment) {
+        throw new DomainError("An online payment is still in progress. Complete or resolve it before choosing cash.", 409);
+      }
+      const alreadyPaid = await tx.payment.findFirst({
+        where: { appointmentId, status: "PAID" },
+        select: { id: true },
+      });
+      if (alreadyPaid) throw new DomainError("This appointment already has a recorded payment.", 409);
+
+      const existingCash = await tx.payment.findFirst({
+        where: { appointmentId, provider: "CASH", status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+      });
+      const cashPayment =
+        existingCash ??
+        (await tx.payment.create({
+          data: {
+            appointmentId,
+            provider: "CASH",
+            providerReference: `CASH-${randomUUID().replaceAll("-", "").toUpperCase()}`,
+            status: "PENDING",
+            amountMinor: appointment.consultationFeeMinor,
+            currency: appointment.feeCurrency,
+            idempotencyKey: randomUUID(),
+          },
+        }));
+
+      if (appointment.status === "HELD") {
+        await tx.appointment.update({
+          where: { id: appointment.id },
+          data: { status: "PENDING_PAYMENT", holdExpiresAt: graceDeadline, version: { increment: 1 } },
+        });
+        await tx.appointmentStatusHistory.create({
+          data: {
+            appointmentId: appointment.id,
+            fromStatus: "HELD",
+            toStatus: "PENDING_PAYMENT",
+            actorType: "SYSTEM",
+            reason: `cash-at-clinic:${cashPayment.id}`,
+          },
+        });
+      } else {
+        await tx.appointment.update({
+          where: { id: appointment.id },
+          data: { holdExpiresAt: graceDeadline },
+        });
+      }
+      return cashPayment;
     });
-    await this.booking.markPendingPayment(appointment.id, payment.id);
     return {
       checkoutUrl: null,
       paymentId: payment.id,
       sessionId: null,
       provider: "CASH" as const,
       appointmentStatus: "PENDING_PAYMENT",
-      instructions: "Pay at the reception desk. Staff will confirm cash collection.",
+      instructions: `Your appointment is reserved. Pay at reception when you arrive, before check-in. The reservation expires ${graceMinutes} minutes after the scheduled start if payment is not recorded.`,
     };
   }
 

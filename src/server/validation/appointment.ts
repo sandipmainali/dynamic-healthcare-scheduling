@@ -129,10 +129,9 @@ export const joinWaitlistSchema = z.object({
   departmentId: z.string().uuid(),
   visitType: z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]),
   preferredDate: z.string().date(),
-  priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
   reason: z.string().trim().max(500).optional(),
   currentAppointmentId: z.string().uuid().optional(),
-});
+}).strict();
 
 export const availabilityRuleSchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),

@@ -14,6 +14,7 @@ function untilText(payload: Record<string, unknown>) {
 // so it never includes diagnoses, medications or document names.
 const COPY: Record<string, Entry> = {
   "appointment-confirmed": { title: "Appointment confirmed", tone: "success", body: () => "Your appointment is confirmed." },
+  "appointment-moved-earlier": { title: "Appointment moved earlier", tone: "success", body: () => "Your appointment has been moved to the earlier time you accepted." },
   "appointment-reminder": { title: "Appointment reminder", tone: "info", body: () => "You have an upcoming appointment. Please confirm that you will attend." },
   "appointment-doctor-unavailable": { title: "Doctor unavailable", tone: "warning", body: (payload) => `Your doctor is unavailable${untilText(payload)}. You can request a refund or reschedule.` },
   "appointment-doctor-delayed": { title: "Your doctor is running late", tone: "warning", body: (payload) => `Your doctor is delayed${untilText(payload)}. Your appointment is still booked; you can keep it, reschedule or cancel.` },

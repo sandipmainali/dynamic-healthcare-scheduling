@@ -14,7 +14,7 @@ All entries are **open source findings**, not runtime-reproduced exploit claims.
 | BUG-008 | High | Unswept expired hold may be confirmed; HELD→CONFIRMED clashes with SQL guard | Clock and legal-state policy enforced at settlement | APT-004 |
 | BUG-009 | High | Settlement and promotion read prior state without atomic claim | Concurrent repeats converge to one event/result | PAY-002, WAIT-001 |
 | BUG-010 | High | Transfer expiry/path match absent; acceptance can choose changed time; cancel-before-create | Exact patient-approved valid offer and atomic replacement | SCH-003 |
-| BUG-011 | Medium | Standard waitlist expiry/decline terminal despite copy; HELD earlier join cannot promote until confirmed; mixed UTC/local dates | State/copy/eligibility/day keys agree | WAIT-002 |
+| BUG-011 | Medium | Standard waitlist expiry/decline is terminal by policy; some legacy standard-list date inputs still use client/UTC dates | State/copy/eligibility/day keys agree across all clinic timezones | WAIT-002 |
 | BUG-012 | High | Outbox marks SENT without delivery; retry/claim absent | Truthful acknowledged delivery and durable failure/replay | NOTIF-001/002 |
 | BUG-013 | Medium | Weekly save deletes historical/future weekday rows; copy partially commits | Versioned periods and atomic documented edit policy | DOC-003 |
 | BUG-014 | High | Finalized note content overwritten, no expected-version check | Immutable amendments and lost-update protection | DOC-004 |

@@ -87,8 +87,6 @@ export function BookingWizard() {
   const [pending, setPending] = useState(false);
   const [noAvailability, setNoAvailability] = useState(false);
   const [todayFull, setTodayFull] = useState(false);
-  const [wantsEarlier, setWantsEarlier] = useState(false);
-  const [earlierJoined, setEarlierJoined] = useState<"joined" | "failed" | null>(null);
   const [alternatives, setAlternatives] = useState<AlternativeSlot[] | null>(null);
   const [alternativesLoading, setAlternativesLoading] = useState(false);
   const [heldAppointment, setHeldAppointment] = useState<{
@@ -161,7 +159,6 @@ export function BookingWizard() {
   function pickAlternative(slot: AlternativeSlot) {
     setDoctorId(slot.doctorId);
     setSelected({ ...slot, departmentId });
-    setWantsEarlier(false);
     setAlternatives(null);
   }
 
@@ -194,23 +191,6 @@ export function BookingWizard() {
         }),
       });
       setHeldAppointment(created);
-      if (wantsEarlier && selectedIsAfterToday) {
-        // Best effort: the booking itself must never fail because the optional waitlist did.
-        const joined = await fetch("/api/v1/waitlist", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            doctorId: selected.doctorId,
-            departmentId: selected.departmentId ?? departmentId,
-            visitType,
-            preferredDate: localDateString(new Date()),
-            currentAppointmentId: created.id,
-          }),
-        }).catch(() => null);
-        setEarlierJoined(joined?.ok ? "joined" : "failed");
-      } else {
-        setEarlierJoined(null);
-      }
       goTo("Payment");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Booking failed");
@@ -338,8 +318,6 @@ export function BookingWizard() {
               {selected && selectedIsAfterToday ? (
                 <EarlierSlotOptions
                   todayFull={todayFull}
-                  checked={wantsEarlier}
-                  onCheckedChange={setWantsEarlier}
                   departmentName={selectedDepartment?.name}
                   alternatives={alternatives}
                   alternativesLoading={alternativesLoading}
@@ -519,16 +497,6 @@ export function BookingWizard() {
           <Link href={`/appointments/${heldAppointment.id}`} className="inline-block rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">
             View appointment
           </Link>
-          {earlierJoined === "joined" ? (
-            <p role="status" className="text-sm text-emerald-900">
-              You&apos;re on the earlier-appointment list. If a sooner time opens, we&apos;ll offer it to you; your booking stays as it is until you accept. <Link href="/waitlist" className="font-semibold underline">Manage</Link>
-            </p>
-          ) : null}
-          {earlierJoined === "failed" ? (
-            <p role="alert" className="text-sm text-amber-900">
-              Your appointment is booked, but we couldn&apos;t add you to the earlier-appointment list.
-            </p>
-          ) : null}
         </div>
       ) : null}
     </div>

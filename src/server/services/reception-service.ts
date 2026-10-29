@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { AppointmentStatus, type PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
 import { BookingService } from "@/src/server/services/booking-service";
+import { PaymentService } from "@/src/server/services/payment-service";
+import { fromZonedTime } from "date-fns-tz";
 
 export class ReceptionService {
   constructor(
@@ -10,20 +12,26 @@ export class ReceptionService {
   ) {}
 
   async listQueue(queueDate: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(queueDate)) throw new DomainError("date must be YYYY-MM-DD");
-    const day = new Date(`${queueDate}T00:00:00.000Z`);
-    return this.db.queueEntry.findMany({
-      where: { queueDate: day },
-      include: {
-        appointment: {
-          include: {
-            patient: true,
-            doctor: { include: { user: true } },
-            department: true,
-          },
-        },
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(queueDate) ? new Date(`${queueDate}T00:00:00.000Z`) : null;
+    if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== queueDate) {
+      throw new DomainError("date must be YYYY-MM-DD");
+    }
+    const nextDate = new Date(parsedDate.getTime() + 24 * 60 * 60_000).toISOString().slice(0, 10);
+    const start = fromZonedTime(`${queueDate}T00:00:00`, "Asia/Kathmandu");
+    const end = fromZonedTime(`${nextDate}T00:00:00`, "Asia/Kathmandu");
+    return this.db.appointment.findMany({
+      where: {
+        startsAt: { gte: start, lt: end },
+        status: { in: ["HELD", "PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"] },
       },
-      orderBy: [{ priorityScore: "desc" }, { arrivedAt: "asc" }],
+      include: {
+        patient: { select: { givenName: true, familyName: true, medicalRecordNo: true } },
+        doctor: { include: { user: { select: { displayName: true } } } },
+        department: { select: { name: true } },
+        payments: { orderBy: { createdAt: "desc" } },
+        queueEntry: { select: { arrivedAt: true } },
+      },
+      orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
     });
   }
 
@@ -53,54 +61,42 @@ export class ReceptionService {
       departmentId: input.departmentId,
       startsAt: input.startsAt,
       visitType: input.visitType ?? "WALK_IN",
-      priority: "URGENT",
+      priority: "ROUTINE",
       actorUserId: input.actorUserId,
     });
-    const payment = await this.db.payment.create({
-      data: {
-        appointmentId: appointment.id,
-        provider: "CASH",
-        providerReference: `cash-${appointment.id}`,
-        status: "PENDING",
-        amountMinor: appointment.consultationFeeMinor,
-        currency: appointment.feeCurrency,
-        idempotencyKey: randomUUID(),
-      },
-    });
-    await booking.markPendingPayment(appointment.id, payment.id);
-    const confirmed = await booking.confirmPaidAppointment(payment.id, input.actorUserId);
-    return { appointment: confirmed, patient };
+    await new PaymentService(this.db, booking).createCashHold(appointment.id);
+    const pending = await this.db.appointment.findUniqueOrThrow({ where: { id: appointment.id } });
+    return { appointment: pending, patient };
   }
 
   async confirmCash(appointmentId: string, actorUserId: string) {
-    const appointment = await this.db.appointment.findUnique({ where: { id: appointmentId } });
-    if (!appointment) throw new DomainError("Appointment not found", 404);
-    if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
-      throw new DomainError("Appointment is not awaiting payment");
-    }
-    const booking = new BookingService(this.db, this.clock);
-    const existing = await this.db.payment.findFirst({
-      where: { appointmentId, provider: "CASH" },
-      orderBy: { createdAt: "desc" },
+    const appointment = await this.db.appointment.findUnique({
+      where: { id: appointmentId },
+      include: { payments: { where: { provider: "CASH", status: "PAID" } } },
     });
-    const payment =
-      existing ??
-      (await this.db.payment.create({
-        data: {
-          appointmentId,
-          provider: "CASH",
-          providerReference: `cash-${appointmentId}-${Date.now()}`,
-          status: "PENDING",
-          amountMinor: appointment.consultationFeeMinor,
-          currency: appointment.feeCurrency,
-          idempotencyKey: randomUUID(),
-        },
-      }));
-    if (appointment.status === "HELD") {
-      await booking.markPendingPayment(appointmentId, payment.id);
+    if (!appointment) throw new DomainError("Appointment not found", 404);
+    if (appointment.payments.length) {
+      return {
+        id: appointment.id,
+        status: appointment.status,
+        paymentStatus: "PAID",
+        amountMinor: appointment.payments[0].amountMinor,
+        receiptReference: appointment.payments[0].providerReference,
+      };
     }
-    const confirmed = await booking.confirmPaidAppointment(payment.id, actorUserId);
-    return { id: confirmed.id, status: confirmed.status };
+    if (appointment.status !== "HELD" && appointment.status !== "PENDING_PAYMENT") {
+      throw new DomainError("Appointment is not awaiting cash payment");
+    }
+    const cashHold = await new PaymentService(this.db).createCashHold(appointmentId);
+    const confirmed = await new BookingService(this.db, this.clock).confirmPaidAppointment(cashHold.paymentId, actorUserId);
+    const payment = await this.db.payment.findUniqueOrThrow({ where: { id: cashHold.paymentId } });
+    return {
+      id: confirmed.id,
+      status: confirmed.status,
+      paymentStatus: payment.status,
+      amountMinor: payment.amountMinor,
+      receiptReference: payment.providerReference,
+    };
   }
 
   async startConsultation(appointmentId: string, actorUserId: string, note?: string) {

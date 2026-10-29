@@ -14,6 +14,7 @@ const schema = z.object({
   ESEWA_SECRET: z.string().optional(),
   CRON_SECRET: z.string().optional(),
   HOLD_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+  CASH_PAYMENT_GRACE_MINUTES: z.coerce.number().int().min(0).max(1440).default(30),
   REMINDER_LEAD_MINUTES: z.coerce.number().int().positive().default(60),
   DEFAULT_TIMEZONE: z.string().default("Asia/Kathmandu"),
 });

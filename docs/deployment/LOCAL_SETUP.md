@@ -57,6 +57,7 @@ Only names/purposes/conditional requirements are listed; no values are disclosed
 | ESEWA_SECRET | eSewa HMAC secret | payment-service.ts |
 | ESEWA_STATUS_URL | Optional status API endpoint override; absent from template/env schema; checkout host is separately hard-coded test endpoint | payment-service.ts |
 | HOLD_TTL_SECONDS | Hold TTL default 600; BookingService Number reads at module load, not validated through getEnv | booking-service.ts |
+| CASH_PAYMENT_GRACE_MINUTES | Clinic cash reservation deadline after scheduled start; default 30 minutes, validated from 0 to 1440 | env.ts, payment-service.ts |
 | REMINDER_LEAD_MINUTES | Reminder horizon default 60, positive integer in getEnv | env.ts/outbox-service.ts |
 | DEFAULT_TIMEZONE | Env schema default Asia/Kathmandu; no central runtime consumption found beyond parsed value | env.ts |
 | SEED_PASSWORD | Optional demo identity password override; seed has fallback and prints password | seed.ts; do not use production |

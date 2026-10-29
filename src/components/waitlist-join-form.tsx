@@ -11,8 +11,7 @@ type Props = {
 
 /**
  * Shown when a doctor has no open slots in the visible calendar window. Lets the patient join a
- * priority-ordered waiting list for a preferred date; they are notified automatically if a slot
- * opens up (for example, from a cancellation).
+ * waiting list for a preferred date; they are notified automatically if a slot opens up.
  */
 export function WaitlistJoinForm({ doctorId, departmentId, visitType, defaultDate }: Props) {
   const [preferredDate, setPreferredDate] = useState(defaultDate);
@@ -24,17 +23,18 @@ export function WaitlistJoinForm({ doctorId, departmentId, visitType, defaultDat
   async function join(event: React.FormEvent) {
     event.preventDefault();
     setStatus({ kind: "pending", message: "Joining waiting list…" });
-    const response = await fetch("/api/v1/waitlist", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ doctorId, departmentId, visitType, preferredDate }),
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setStatus({ kind: "error", message: body.error ?? "Unable to join the waiting list" });
-      return;
+    try {
+      const response = await fetch("/api/v1/waitlist", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ doctorId, departmentId, visitType, preferredDate }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Unable to join the waiting list");
+      setStatus({ kind: "joined", message: "You're on the waiting list. We'll notify you if a slot opens." });
+    } catch (error) {
+      setStatus({ kind: "error", message: error instanceof Error ? error.message : "Unable to join the waiting list" });
     }
-    setStatus({ kind: "joined", message: "You're on the waiting list. We'll notify you the moment a slot opens." });
   }
 
   if (status.kind === "joined") {
@@ -51,8 +51,10 @@ export function WaitlistJoinForm({ doctorId, departmentId, visitType, defaultDat
         No available slots
       </h3>
       <p className="mt-1 text-sm text-amber-800">
-        This doctor has no open times in the next two weeks. Join the waiting list and we&apos;ll notify you automatically if a
-        slot opens, for example from a cancellation.
+        No appointments are currently available on this doctor&apos;s calendar for the dates shown. Join for a preferred date and we&apos;ll notify you if a time opens.
+      </p>
+      <p className="mt-2 text-sm text-amber-900">
+        A waiting list is not for urgent or emergency symptoms. If symptoms are severe or getting worse, seek emergency care now.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-sm font-medium text-amber-900">

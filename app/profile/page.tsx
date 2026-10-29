@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DoctorProfileForm } from "@/src/components/doctor-profile-form";
 import { PatientDetailsForm } from "@/src/components/patient-details-form";
+import { StaffProfileForm } from "@/src/components/staff-profile-form";
+import { dashboardHrefForRoles } from "@/src/lib/profile-navigation";
 
 type Profile = {
   displayName: string | null;
@@ -60,6 +62,8 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("Loading your profile…");
   const isDoctor = profile?.roles.includes("DOCTOR") ?? false;
+  const isAdmin = profile?.roles.some((role) => ["ADMIN", "SUPERADMIN"].includes(role)) ?? false;
+  const isReceptionist = profile?.roles.includes("RECEPTIONIST") ?? false;
   const isStaff = profile?.roles.some((role) => ["DOCTOR", "RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(role)) ?? false;
 
   useEffect(() => {
@@ -101,13 +105,32 @@ export default function ProfilePage() {
     );
   }
 
-  if (isDoctor) {
+  if (isDoctor && !isAdmin && !isReceptionist) {
     return (
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
         <Link href="/doctor" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950">
           <span aria-hidden="true">←</span> Back to my dashboard
         </Link>
         <DoctorProfileForm profile={{ displayName: profile.displayName, email: profile.email, status: profile.status, doctor: profile.doctor }} />
+      </main>
+    );
+  }
+
+  if (isStaff) {
+    return (
+      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
+        <StaffProfileForm
+          displayName={profile.displayName}
+          email={profile.email}
+          status={profile.status}
+          roles={profile.roles}
+          backHref={dashboardHrefForRoles(profile.roles)}
+        />
+        {isDoctor && profile.doctor ? (
+          <div className="mt-6">
+            <DoctorProfileForm profile={{ displayName: profile.displayName, email: profile.email, status: profile.status, doctor: profile.doctor }} />
+          </div>
+        ) : null}
       </main>
     );
   }

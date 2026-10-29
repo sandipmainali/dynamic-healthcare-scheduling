@@ -1,6 +1,6 @@
 import { getDay } from "date-fns";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import type { PrismaClient, VisitType } from "@/src/generated/prisma/client";
+import type { Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { AvailabilityNotFoundError } from "@/src/server/errors";
 import { dateToWallTime } from "@/src/server/lib/wall-time";
 import { activeStatusWindow, isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
@@ -15,7 +15,7 @@ export type AvailableSlot = {
 
 export class AvailabilityService {
   constructor(
-    private readonly db: PrismaClient,
+    private readonly db: PrismaClient | Prisma.TransactionClient,
     private readonly estimator = new DurationEstimator(),
     private readonly clock: () => Date = () => new Date(),
   ) {}
