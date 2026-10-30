@@ -69,6 +69,12 @@ Only names/purposes/conditional requirements are listed; no values are disclosed
 
 Feature-specific provider variables are optional in env.ts but required by actual feature code. getEnv is used by reminder enqueue; it is not a comprehensive startup validation layer. Public Next variables are embedded during build; supplying them only after building the image may not configure browser bundles.
 
+### Medical document uploads
+
+Malware scanning is temporarily disabled. The application still limits uploads to structurally validated PDF/JPEG/PNG files, 3 MiB each, enforces multipart body limits, and verifies that the Supabase bucket is private and restricts allowed MIME types. New database rows are explicitly marked `NOT_SCANNED`; the uploader warns patients to upload only files from sources they trust. This is not equivalent to malware scanning and must not be described as virus-approved or malware-free. Restore a maintained private malware scanner before treating these uploads as malware-screened.
+
+The migration marks pre-existing documents `REJECTED` because their scan history cannot be established. They are not downloadable, visible to clinicians, or attachable. Patients can upload a fresh copy; unshared legacy rows can be removed. Do not manually mark legacy rows approved without scanning the exact stored bytes first.
+
 ## Optional demo data
 
 `npm run db:seed` is **destructive**: it deletes application tables, creates test Auth identities when service-role config exists, and prints its password. It is not transactional and does not comprehensively clear newer restricted tables, so populated modern schemas may fail after partial deletion. Do not run on shared/real data. The audit did not run it.

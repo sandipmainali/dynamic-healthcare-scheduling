@@ -56,6 +56,14 @@ At minimum, production needs `DATABASE_URL`, `DIRECT_URL`, Supabase URL and publ
 for the enabled payment methods. Rotate the one-time `SUPERADMIN_BOOTSTRAP_SECRET` immediately
 after first bootstrap, or remove it from the environment.
 
+### Medical document uploads
+
+- Malware scanning is temporarily disabled. Uploads are structurally validated and stored privately but are explicitly marked `NOT_SCANNED`; this is a temporary risk acceptance, not malware approval.
+- Confirm the Supabase `medical-documents` bucket is private and limited to PDF/JPEG/PNG and 3 MiB objects. The application rechecks privacy and MIME restrictions before upload and issuing a signed URL.
+- Add distributed per-user and per-IP upload rate limits at the ingress/gateway; application size and file-count checks do not replace abuse throttling.
+- Apply both document-status migrations before rollout. Existing files marked `REJECTED` remain unavailable; do not make those legacy files accessible without revalidation and the clinic's acceptance of the malware risk.
+- Verify staging behavior for valid, malformed, oversized, and unauthorized uploads. Ensure status `NOT_SCANNED` remains visible and the UI clearly warns users that files are not virus-scanned.
+
 ## Vercel deployment procedure
 
 1. Create separate Supabase projects for staging and production. Enable Auth settings, email

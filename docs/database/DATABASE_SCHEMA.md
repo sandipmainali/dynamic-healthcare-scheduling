@@ -680,7 +680,7 @@ Table mapping/composite keys/indexes:
 
 ## MedicalDocument
 
-Private storage metadata and optional visit link.
+Private storage metadata and optional visit link. New rows are stored as NOT_SCANNED after structural validation because malware scanning is temporarily disabled. Legacy rows marked REJECTED remain inaccessible.
 
 | Field | Prisma type | Native/default/key/relation annotations |
 | --- | --- | --- |
@@ -693,6 +693,7 @@ Private storage metadata and optional visit link.
 | mimeType | String | @map("mime_type") @db.VarChar(100) |
 | sizeBytes | Int | @map("size_bytes") |
 | storagePath | String | @unique @map("storage_path") @db.VarChar(300) |
+| scanStatus | MedicalDocumentScanStatus | @default(NOT_SCANNED) @map("scan_status") |
 | createdAt | DateTime | @default(now()) @map("created_at") @db.Timestamptz(6) |
 | deletedAt | DateTime? | @map("deleted_at") @db.Timestamptz(6) |
 | patient | Patient | @relation(fields: [patientId], references: [id], onDelete: Restrict) |
@@ -763,6 +764,7 @@ Table mapping/composite keys/indexes:
 | ConsultationNoteStatus | DRAFT, FINALIZED |
 | Gender | FEMALE, MALE, OTHER, UNDISCLOSED |
 | MedicalDocumentKind | PDF, IMAGE |
+| MedicalDocumentScanStatus | PENDING, APPROVED, REJECTED, NOT_SCANNED |
 
 ## Business rules
 

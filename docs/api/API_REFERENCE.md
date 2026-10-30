@@ -217,15 +217,15 @@ These are source summaries, not a promise that the workflow succeeds in a deploy
 
 ### POST /me/documents
 
-**Request:** multipart file: PDF/JPEG/PNG, max 3 MiB, pending counts1 PDF/2 images.
+**Request:** exactly one multipart file per request: structurally valid PDF/JPEG/PNG, max 3 MiB. The server enforces a streaming multipart body limit and ignores client MIME claims. Malware scanning is temporarily disabled; files are recorded as `NOT_SCANNED`.
 
-**Response/limitations:** 201 document safe metadata. 400 empty/file missing;413size;415type;409limit.
+**Response/limitations:** 201 document metadata with `scanStatus: NOT_SCANNED` after validation and private storage. 400 malformed/empty request; 413 size; 415 type; 409 limit; 503 storage unavailable. The UI warns that uploaded files have not been virus-scanned.
 
 ### GET /documents/[documentId]/view
 
 **Request:** Path ID; owning patient or treating doctor.
 
-**Response/limitations:** 302 signed URL, no-store/no-referrer, TTL 60 seconds; 404 unauthorized/not found.
+**Response/limitations:** 302 short-lived signed URL for approved or `NOT_SCANNED` documents only, no-store/no-referrer, TTL 60 seconds. Default opens supported files inline in a browser; `?download=1` requests attachment/download disposition after the UI asks the user to confirm. Rejected, unauthorized, or missing documents return 404.
 
 ### PUT /me/doctor/availability/week/[dayOfWeek]
 

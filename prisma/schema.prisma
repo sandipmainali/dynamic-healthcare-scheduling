@@ -664,8 +664,16 @@ enum MedicalDocumentKind {
   IMAGE
 }
 
+enum MedicalDocumentScanStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NOT_SCANNED
+}
+
 /// Patient-supplied clinical documents. The file lives in a private Supabase Storage bucket;
-/// only the object path is stored here, never a public URL.
+/// only the object path is stored here, never a public URL. NOT_SCANNED documents have passed
+/// structural validation but have not been scanned for malware.
 model MedicalDocument {
   id               String              @id @default(uuid()) @db.Uuid
   patientId        String              @map("patient_id") @db.Uuid
@@ -676,6 +684,7 @@ model MedicalDocument {
   mimeType         String              @map("mime_type") @db.VarChar(100)
   sizeBytes        Int                 @map("size_bytes")
   storagePath      String              @unique @map("storage_path") @db.VarChar(300)
+  scanStatus       MedicalDocumentScanStatus @default(NOT_SCANNED) @map("scan_status")
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(6)
   patient          Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
