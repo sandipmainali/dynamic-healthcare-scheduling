@@ -1,0 +1,57 @@
+[
+  {
+    "route": "/",
+    "status": 200,
+    "scriptCount": 5,
+    "uncompressedJavaScriptBytes": 562815,
+    "sources": [
+      "/_next/static/chunks/7c12c105-55b97fd6102d9f01.js",
+      "/_next/static/chunks/9862-6ce2ee4d746423d3.js",
+      "/_next/static/chunks/main-app-ce88092012ef7f00.js",
+      "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+      "/_next/static/chunks/webpack-7359c653a0ef3fa1.js"
+    ]
+  },
+  {
+    "route": "/login",
+    "status": 200,
+    "scriptCount": 5,
+    "uncompressedJavaScriptBytes": 562815,
+    "sources": [
+      "/_next/static/chunks/7c12c105-55b97fd6102d9f01.js",
+      "/_next/static/chunks/9862-6ce2ee4d746423d3.js",
+      "/_next/static/chunks/main-app-ce88092012ef7f00.js",
+      "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+      "/_next/static/chunks/webpack-7359c653a0ef3fa1.js"
+    ]
+  },
+  {
+    "route": "/signup",
+    "status": 200,
+    "scriptCount": 5,
+    "uncompressedJavaScriptBytes": 562815,
+    "sources": [
+      "/_next/static/chunks/7c12c105-55b97fd6102d9f01.js",
+      "/_next/static/chunks/9862-6ce2ee4d746423d3.js",
+      "/_next/static/chunks/main-app-ce88092012ef7f00.js",
+      "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+      "/_next/static/chunks/webpack-7359c653a0ef3fa1.js"
+    ]
+  },
+  {
+    "route": "/reset-password",
+    "status": 200,
+    "scriptCount": 8,
+    "uncompressedJavaScriptBytes": 822606,
+    "sources": [
+      "/_next/static/chunks/7c12c105-55b97fd6102d9f01.js",
+      "/_next/static/chunks/9862-6ce2ee4d746423d3.js",
+      "/_next/static/chunks/main-app-ce88092012ef7f00.js",
+      "/_next/static/chunks/10ca0f73-31e781a127bbd0a0.js",
+      "/_next/static/chunks/7925-7d2799717b575f3c.js",
+      "/_next/static/chunks/app/reset-password/page-941fb6178b3f49a2.js",
+      "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+      "/_next/static/chunks/webpack-7359c653a0ef3fa1.js"
+    ]
+  }
+]

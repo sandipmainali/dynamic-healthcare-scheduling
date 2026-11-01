@@ -1,0 +1,2898 @@
+{
+  "commit": "639fe3a8333569bca56e53c2499cd475785f61e8",
+  "trackedFiles": 329,
+  "filesInventoried": 254,
+  "sourceLines": 16702,
+  "clientModules": 42,
+  "routeFiles": 68,
+  "handlers": 90,
+  "models": 27,
+  "rlsEnabledInCheckedInSql": [
+    "trusted_devices",
+    "site_settings",
+    "users",
+    "patients",
+    "appointments",
+    "notifications",
+    "payments",
+    "doctors",
+    "departments",
+    "queue_entries",
+    "transfer_offers"
+  ],
+  "tablesWithoutCheckedInEnableRls": [
+    {
+      "model": "Invitation",
+      "table": "invitations"
+    },
+    {
+      "model": "Role",
+      "table": "roles"
+    },
+    {
+      "model": "UserRole",
+      "table": "user_roles"
+    },
+    {
+      "model": "VisitTypeDuration",
+      "table": "visit_type_durations"
+    },
+    {
+      "model": "DoctorDepartment",
+      "table": "doctor_departments"
+    },
+    {
+      "model": "ConsultationFee",
+      "table": "consultation_fees"
+    },
+    {
+      "model": "AvailabilityRule",
+      "table": "availability_rules"
+    },
+    {
+      "model": "ScheduleBlock",
+      "table": "schedule_blocks"
+    },
+    {
+      "model": "AppointmentStatusHistory",
+      "table": "appointment_status_history"
+    },
+    {
+      "model": "IntakeFile",
+      "table": "intake_files"
+    },
+    {
+      "model": "WaitlistEntry",
+      "table": "waitlist_entries"
+    },
+    {
+      "model": "OutboxMessage",
+      "table": "outbox_messages"
+    },
+    {
+      "model": "DurationPrediction",
+      "table": "duration_predictions"
+    },
+    {
+      "model": "AuditLog",
+      "table": "audit_logs"
+    },
+    {
+      "model": "ConsultationNote",
+      "table": "consultation_notes"
+    },
+    {
+      "model": "MedicalDocument",
+      "table": "medical_documents"
+    }
+  ],
+  "environmentMetadata": {
+    ".env": {
+      "variableNames": [
+        "CRON_SECRET",
+        "DATABASE_URL",
+        "DEFAULT_TIMEZONE",
+        "DIRECT_URL",
+        "ESEWA_MERCHANT_CODE",
+        "ESEWA_SECRET",
+        "HOLD_TTL_SECONDS",
+        "NEXT_PUBLIC_APP_URL",
+        "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "REMINDER_LEAD_MINUTES",
+        "STRIPE_SECRET_KEY",
+        "STRIPE_WEBHOOK_SECRET",
+        "SUPABASE_SERVICE_ROLE_KEY"
+      ],
+      "nonemptyCount": 15,
+      "databaseHostCategory": "Supabase-managed endpoint"
+    },
+    ".env.local": {
+      "variableNames": [
+        "VERCEL_OIDC_TOKEN"
+      ],
+      "nonemptyCount": 1,
+      "databaseHostCategory": "absent or unparseable"
+    }
+  },
+  "limitedTrackedCredentialScan": {
+    "patterns": "private-key headers, Stripe live secret, GitHub classic token, AWS access-key ID; not a full secret/history scanner",
+    "matches": []
+  },
+  "rows": [
+    {
+      "path": "app/(clinic)/appointments/page.tsx",
+      "bytes": 1031,
+      "lines": 25,
+      "sha256": "3379b01d762ed9ec25ccf0d9191288f41a44bd004e04e535e52d9e3636bc9f21",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/appointments/[appointmentId]/page.tsx",
+      "bytes": 9678,
+      "lines": 198,
+      "sha256": "85df41e5f421e57efadb19310cb9b559ae88af9da3b06151588f769c033437e6",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/book/page.tsx",
+      "bytes": 376,
+      "lines": 12,
+      "sha256": "b1c09dab07aadc4803934c7b60129f43ca538da5a480e134d2dec5c521bae229",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/consultations/page.tsx",
+      "bytes": 2091,
+      "lines": 43,
+      "sha256": "ac357151ad1f8c32a8f206d3f45538b4547bc9308125a8eb4c310b2d8c01233f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/dashboard/page.tsx",
+      "bytes": 6878,
+      "lines": 135,
+      "sha256": "5caa6c18e32311219944716d19978185ce174ea0114503faf3977edbfcc3e2dc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/documents/page.tsx",
+      "bytes": 1853,
+      "lines": 41,
+      "sha256": "030d7285f9b04c8207612395706b889e5f883118e7e1494bc9062176801c1eb1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/layout.tsx",
+      "bytes": 1910,
+      "lines": 46,
+      "sha256": "8d0fa435bf1a1056820eeea1c47e7668d63d3736210fe44c126f29c451878930",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/notifications/page.tsx",
+      "bytes": 1013,
+      "lines": 29,
+      "sha256": "566a6fbaa827acb94d8c1028e000cfba4967db775ada1b71987fb6cf99590e6f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/(clinic)/waitlist/page.tsx",
+      "bytes": 619,
+      "lines": 19,
+      "sha256": "e76c6e3798dcf76852ca4bcb9097920dab7589740471cdf3ceec6fb21b19b3f1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/branding/page.tsx",
+      "bytes": 712,
+      "lines": 20,
+      "sha256": "c7fcc67783997e01c9c057d3132200c60508d367e7618ab946b88f7ee10bb6e1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/departments/page.tsx",
+      "bytes": 1076,
+      "lines": 32,
+      "sha256": "723bb10a5f7518939d756af07862e6252553d8c74e7ae1349ee9499e630af331",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/doctors/page.tsx",
+      "bytes": 1948,
+      "lines": 49,
+      "sha256": "982d4c6c83dd6d85e7761238506711b40687e370833ff5a9ac01a7a1d5ccb1b1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/fees/page.tsx",
+      "bytes": 1797,
+      "lines": 15,
+      "sha256": "e75ebf568d6839364ae64f72950c4ac0346789bbe5a1e78d9ac6afc401785445",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/invitations/page.tsx",
+      "bytes": 5414,
+      "lines": 106,
+      "sha256": "0e72a74f8853613ee1b3e945928c1850ed316d6e79b55372291d4518d5c57043",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/layout.tsx",
+      "bytes": 1358,
+      "lines": 31,
+      "sha256": "0a891441b65dc2db5ed4f43eb8c3dca0da7236fb9e92f10675ffb6e2d6520a74",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/page.tsx",
+      "bytes": 7451,
+      "lines": 136,
+      "sha256": "08c187dddf7e844dcd2b1016c14c9c6051bd4f3d65b06f82590fc13725a5d99b",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/admin/staff-review/page.tsx",
+      "bytes": 6614,
+      "lines": 121,
+      "sha256": "e96fdd4c357d0862539c34926d89e3101fd560509d2b96014abe667e380c549b",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/branding/route.ts",
+      "bytes": 2496,
+      "lines": 67,
+      "sha256": "fe43c37c601d2a1858fff8632ea6909882e21d373e6a955938e9b7339b3b444f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/departments/route.ts",
+      "bytes": 2557,
+      "lines": 70,
+      "sha256": "326d93ababdf309f8cf8ff2c453c4f3b5b5a3c1d6c64168a7c2ea4693ef6697b",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/departments/[departmentId]/route.ts",
+      "bytes": 2846,
+      "lines": 60,
+      "sha256": "9ebcca10629fcb7d58e1cacd0acc1d2400b7bbdcd4215dfbc0af1c2054c71d2c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/doctors/route.ts",
+      "bytes": 2542,
+      "lines": 62,
+      "sha256": "cf849122d20f3c1bb0346d2f12267c4f9df131a95c81e8cd2feb8be214b207cc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/doctors/[doctorId]/departments/[departmentId]/route.ts",
+      "bytes": 818,
+      "lines": 18,
+      "sha256": "4fada2579d8b0391536a96bd6d47b156ea347c94b151da516b8686ca7804f639",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/doctors/[doctorId]/route.ts",
+      "bytes": 2261,
+      "lines": 40,
+      "sha256": "8218b9f4f715492a2ffb6a53961b9adb502c2a6c29cf960a3ba830fbd0a570db",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/fees/route.ts",
+      "bytes": 5128,
+      "lines": 112,
+      "sha256": "d244bc6e2b1d9922aadca4c2f3a2d3db44e51ee5acf540dd5f9ad290921fcdfd",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/fees/[feeId]/route.ts",
+      "bytes": 1874,
+      "lines": 49,
+      "sha256": "7efe23c9b6a19ca8f7ecfb91008de29d1061beacec069bad491525315e39353c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/invitations/route.ts",
+      "bytes": 1622,
+      "lines": 35,
+      "sha256": "d6b063e3ce575bb958e58cf179c7fb8c2e52ba44aa5fdfd6e3be3a81f34ce3f0",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/invitations/[id]/route.ts",
+      "bytes": 1192,
+      "lines": 26,
+      "sha256": "cb9aaf0599a3d85394ab10fadaf98cd6988a7cbe9ff37cbdd3eb595368fb01ab",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/staff/route.ts",
+      "bytes": 1316,
+      "lines": 37,
+      "sha256": "0563d7f36a7dd96a3f22c3c18174f6e044a0f95cad6741edc2c9f38c4640f8ac",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/admin/staff/[userId]/status/route.ts",
+      "bytes": 3308,
+      "lines": 53,
+      "sha256": "67ffcd931327200036b30c9daebf6bf2a6fdb1221f27d3cfe80a5993b19f4f08",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/appointments/route.ts",
+      "bytes": 2949,
+      "lines": 68,
+      "sha256": "a6ef1c0d1c7c92152094eac0e6d95f826292db5e3ae7f5ae1f9b7cce325255e4",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/cancel/route.ts",
+      "bytes": 2035,
+      "lines": 46,
+      "sha256": "56b55c7c1c04b67952c6013b26567bf22066c5b405ec5f0a96477e2341233f59",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/check-in/route.ts",
+      "bytes": 2221,
+      "lines": 52,
+      "sha256": "1ceea1e6ba5fab369ae9e84374a9e679ce1c9c7245d1550349dbd115a52f3ed1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/confirm-attendance/route.ts",
+      "bytes": 1376,
+      "lines": 25,
+      "sha256": "bae3f9c6adedd2aff216d622034e77ab77510000ab4f896c5edce37eaa9402ec",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/route.ts",
+      "bytes": 2158,
+      "lines": 51,
+      "sha256": "229bb7e194a4ee6f747101840200240b37609b29e7612efcb829bedebfa67d22",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/transfer/route.ts",
+      "bytes": 1577,
+      "lines": 32,
+      "sha256": "48829506f49e8dac2cd389e3d956f984965b9a3eda7736362e97b141c21013b7",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/auth/mfa-status/route.ts",
+      "bytes": 489,
+      "lines": 15,
+      "sha256": "ea769da42468155c0c145c87799e1dcafd44b9eb38170af8e6531c4b0055a086",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/auth/trusted-device/route.ts",
+      "bytes": 1194,
+      "lines": 32,
+      "sha256": "54d0ce4de8bd075358c52ca5087a741a6d41cca697a88f1f58f9aedc98cad7a9",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/bootstrap/route.ts",
+      "bytes": 2110,
+      "lines": 37,
+      "sha256": "db065cb468361cc0f893cf1fb5ded7c4b9f2cf358d6cc97da78a78e50a9c6eee",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/departments/route.ts",
+      "bytes": 462,
+      "lines": 18,
+      "sha256": "aff6d854a1ed60d55c6e77bd2551a29d9b52a3d62629062a7b41978cdd1bcf22",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/doctors/route.ts",
+      "bytes": 1968,
+      "lines": 52,
+      "sha256": "c11920ffd9630ddbf56baca263196a1a142a4dbbd41eb29029f69697baa1d594",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/availability/calendar/route.ts",
+      "bytes": 1136,
+      "lines": 25,
+      "sha256": "8d7622cb091546b92f022cf168dcf530e3d8231c6c95d422971a7f4875829ebc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/availability/route.ts",
+      "bytes": 1246,
+      "lines": 31,
+      "sha256": "da49a4591ce44e7559f9121b047cfc9073b926771b6ba94dba693648f86939da",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/route.ts",
+      "bytes": 1230,
+      "lines": 36,
+      "sha256": "c6d025f1ed8a7597a1c149054efe3f47bb6c00f0ae51080c4c05acbd763184fa",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/status/route.ts",
+      "bytes": 2279,
+      "lines": 60,
+      "sha256": "79c845e5ab8aef2be49a43f233a3108539d93c2f76c4578f0be380d637981090",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/documents/[documentId]/view/route.ts",
+      "bytes": 1136,
+      "lines": 28,
+      "sha256": "0d01c9f9b45db98ace5fb47e0fefce58e59a4dd33d7c33158a06ab6ddd4a96b8",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/health/live/route.ts",
+      "bytes": 253,
+      "lines": 12,
+      "sha256": "e8fb1a19f114ecaef9be18cbbba5d63377987d4824eb6bc00a36114845434de3",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/health/route.ts",
+      "bytes": 655,
+      "lines": 28,
+      "sha256": "c49969f924c10dd7e7c081e3276275a8b5fa4308628f60e535d7dd0efe97edfb",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/invitations/accept/route.ts",
+      "bytes": 2897,
+      "lines": 54,
+      "sha256": "55844b981e78c18feb50c624ed7642636a3044ca060d97e86d2c551489616aec",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/jobs/expire-holds/route.ts",
+      "bytes": 838,
+      "lines": 22,
+      "sha256": "d73609eb879877dddd3ac24442f632ee657b10dc26b9463cb649da2d0d5f0a4a",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/jobs/expire-waitlist/route.ts",
+      "bytes": 666,
+      "lines": 20,
+      "sha256": "b443d132a5cd1dd7d5a46e18222a6d54ec390db749b83829bef68d5ee70f4cb8",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/jobs/process-outbox/route.ts",
+      "bytes": 526,
+      "lines": 19,
+      "sha256": "ff36cae2d07c859dd21dc0dda4dcef27e31dab5cede25f1387ab9c6fedd90f4a",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/jobs/send-reminders/route.ts",
+      "bytes": 528,
+      "lines": 19,
+      "sha256": "dec14b104ba5abc9207a4a649eb0c809ca9448043ee7aec4d92b53db9aa4a950",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/route.ts",
+      "bytes": 1207,
+      "lines": 36,
+      "sha256": "646c8c2505dad442842db86c490c754af3f2f531f42db902c8a8cfe12bde9175",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/[appointmentId]/consult/route.ts",
+      "bytes": 1576,
+      "lines": 37,
+      "sha256": "aee403fb38902b80d726aa530cc1fde1f9cc83834fcadb2ccecbb8f9dcd2c1bd",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/[appointmentId]/note/route.ts",
+      "bytes": 1608,
+      "lines": 40,
+      "sha256": "c9e70c475283e13b2424a64dc97be3352d4d22d2779f82ffdc44062678f9f7f4",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/[appointmentId]/transfer/route.ts",
+      "bytes": 1769,
+      "lines": 45,
+      "sha256": "7043469ad2fb44876c5b70be712785b9d5c9d3cbf91472752f0ecb1451989455",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/route.ts",
+      "bytes": 1648,
+      "lines": 44,
+      "sha256": "6b123b7a9ac0927c533cdb0fe10d7f5957b6aeb25532ede4a1790bb7abe52960",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/week/route.ts",
+      "bytes": 895,
+      "lines": 23,
+      "sha256": "05944307f90dabfc4ae2dd6b6ca0ee8f4424b6c6261eac0bfcd8f49d9fb31490",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/week/[dayOfWeek]/copy/route.ts",
+      "bytes": 1391,
+      "lines": 28,
+      "sha256": "11e1a5fb85e5fc93f696e9747159645aee42a59bdeca229dbc198f9b80324312",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/week/[dayOfWeek]/route.ts",
+      "bytes": 2332,
+      "lines": 49,
+      "sha256": "a7124e3292607d44976d550dedcd3cad057302283fd30d9deb871e7875a32cb9",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/[ruleId]/route.ts",
+      "bytes": 2505,
+      "lines": 60,
+      "sha256": "be627a1f9ee0573a78cc496235b98427f19d8dcef1ad1377e67e88c06771f766",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/photo/route.ts",
+      "bytes": 1643,
+      "lines": 38,
+      "sha256": "4aa169ccd41d8187c659b615f4302c8dc3d33df7e178ab564ba8a6499d118abe",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/schedule-blocks/route.ts",
+      "bytes": 2618,
+      "lines": 71,
+      "sha256": "beaf08929a59b4dd90dcaadade6774cee5f0928cefc42844eecf8f16e0b4628e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/schedule-blocks/[blockId]/route.ts",
+      "bytes": 945,
+      "lines": 21,
+      "sha256": "4105a003bfb538a1e3ac2ee91b92321307b8a05f3392dbb09133f740a11f5105",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/doctor/visit-durations/route.ts",
+      "bytes": 2642,
+      "lines": 66,
+      "sha256": "5132fdde25e194b7e0a643ebbacae9ac931dba0f5cb7111bb03716c121ecda38",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/documents/route.ts",
+      "bytes": 3393,
+      "lines": 89,
+      "sha256": "eace550f11129bb52ae95f7f2e07b9c30aa31a3278d7932b60a81c334cf3b438",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/documents/[documentId]/route.ts",
+      "bytes": 680,
+      "lines": 18,
+      "sha256": "69e87a90d7a75d266526934fcd60b6ee32095559a382e8e5ebad86e92a028479",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/profile/route.ts",
+      "bytes": 3121,
+      "lines": 76,
+      "sha256": "7945e3757cab130ccc70033452e6bf67c2bfcc3d304cb453f9df396b9f42d3ae",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/me/route.ts",
+      "bytes": 2769,
+      "lines": 74,
+      "sha256": "80a5e9dc7aa4a8fdbec11854094b951b7dde44a5b1a91cb1f6c84cca423ccbd8",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/notifications/read-all/route.ts",
+      "bytes": 526,
+      "lines": 16,
+      "sha256": "012ee42052ac789aa89779730a060a5e370814d5cee7d34eb9c9a03ed46310bb",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/notifications/route.ts",
+      "bytes": 1073,
+      "lines": 32,
+      "sha256": "28bcb0abb8a22839203c9c997d24f702f76a7542d8042ed09d853f7e5fc65670",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/notifications/[notificationId]/read/route.ts",
+      "bytes": 931,
+      "lines": 23,
+      "sha256": "6349437a29c609891b5c18ba17a7782e562810dee3a60b5bc2a9e5b9eda90870",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/payments/checkout/route.ts",
+      "bytes": 1321,
+      "lines": 30,
+      "sha256": "353bc2a52193b654ec4a432260e525c75677b5832c2f276294c635da9804a76d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/payments/stripe/sync/route.ts",
+      "bytes": 1058,
+      "lines": 24,
+      "sha256": "9efa64ce08a50b611e8467a7954458d29125c612b8e99b03eb438a2b250dfe97",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/payments/webhooks/esewa/route.ts",
+      "bytes": 1421,
+      "lines": 32,
+      "sha256": "72cb9efa924dda93106d4ad429a4f0277e849f0dea715301c4ef66208dfe53de",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/payments/webhooks/stripe/route.ts",
+      "bytes": 685,
+      "lines": 19,
+      "sha256": "b83401ccecc6e8d741ddffeae9ca828f353f175ac42383d55f86ab39089e5a6d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/reception/cash/route.ts",
+      "bytes": 925,
+      "lines": 23,
+      "sha256": "818d6032b7cb63625a8a17f65f99dcdf5e7a1819ec08c68345bde3e3af2ae27f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/reception/queue/route.ts",
+      "bytes": 1606,
+      "lines": 37,
+      "sha256": "0cf4b15084b07f09f594ec714c905f385cbc74806f0565c4da5b345b2930f40c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/reception/walk-in/route.ts",
+      "bytes": 1153,
+      "lines": 34,
+      "sha256": "fc3b0468d5c15024fd2a0383ec0637080357f8ae6e420d2a99d88eb4057a80de",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/recommendations/route.ts",
+      "bytes": 1109,
+      "lines": 31,
+      "sha256": "be1fa10f8201fecb8e9e2e2660930f77bb5e12ed091fd05642e55f9650f58dbc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/waitlist/route.ts",
+      "bytes": 2197,
+      "lines": 56,
+      "sha256": "a1b2ea3e1536550787d964eb07e479c896fe16130b598247bf82161ebe4cba08",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/waitlist/[waitlistId]/confirm/route.ts",
+      "bytes": 806,
+      "lines": 18,
+      "sha256": "e8aae89d6a84b63af8db1f8fa27903f3abad4c72f1868945df40d24bf40c21a6",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/waitlist/[waitlistId]/decline/route.ts",
+      "bytes": 714,
+      "lines": 18,
+      "sha256": "606b9128c8c47357d8c8cc23e0affbda7fe5c4d04e6a8ffdd031a2e0f448ce68",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/api/v1/waitlist/[waitlistId]/route.ts",
+      "bytes": 715,
+      "lines": 18,
+      "sha256": "c045ded967d6b379bc80d30a05282bbc670e0e65675b7368e2787cdf40425a1e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/auth/callback/route.ts",
+      "bytes": 679,
+      "lines": 18,
+      "sha256": "eb7e4aae7309c8cb98fdf51576947462344d58710f748cd546ebe3f431ff9ed6",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/doctor/appointments/page.tsx",
+      "bytes": 6498,
+      "lines": 136,
+      "sha256": "c9c2f6ad02ea2751137884c46a5b782c2e912ecda6c36559991dc6c18c29f786",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/doctor/availability/page.tsx",
+      "bytes": 641,
+      "lines": 20,
+      "sha256": "e4f5fe3db671ab90f8082569340c56a75ccee07b0b44b510a5fb70ba4ed85b4d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/doctor/consultations/page.tsx",
+      "bytes": 2613,
+      "lines": 56,
+      "sha256": "8a06ad125171ec1b5d1c13cb5b1c4764bd72d1939dcd5401e609d33bea875793",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/doctor/consultations/[appointmentId]/page.tsx",
+      "bytes": 3741,
+      "lines": 82,
+      "sha256": "26acf2ada5069704c8ac2a4500ff603252ad3a9bf06c1eee46c2f21db5783982",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/doctor/layout.tsx",
+      "bytes": 2746,
+      "lines": 66,
+      "sha256": "47d4d2cbfc152ca1ed9d0d63d00655422057ed572dcdb97e1b201f5d6546cd44",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/doctor/page.tsx",
+      "bytes": 9482,
+      "lines": 188,
+      "sha256": "6e7528b57231ea834b01ff9ee93decef6a0720d49964ad83762793eca012d8dc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/favicon.ico",
+      "bytes": 25931,
+      "lines": 31,
+      "sha256": "2b8ad2d33455a8f736fc3a8ebf8f0bdea8848ad4c0db48a2833bd0f9cd775932",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/forgot-password/page.tsx",
+      "bytes": 601,
+      "lines": 17,
+      "sha256": "b552865c9251617a28b0d6eb68711519c68a68e9e569b97faa1f92c4e32de584",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/globals.css",
+      "bytes": 1003,
+      "lines": 54,
+      "sha256": "59f4feed94eb26e6420111514535d53029e4ac01f38c59c3ad05c3749bd272c5",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/invitations/accept/page.tsx",
+      "bytes": 4318,
+      "lines": 94,
+      "sha256": "9d8dd61aee68b76cb4da9f5ddc96d50dcefa6943607da023816a82c99f930666",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "app/layout.tsx",
+      "bytes": 757,
+      "lines": 27,
+      "sha256": "907d6299b870f1db6b8d2b08d56bd44d9e24525e66c77085b1b3078c34ffdc5f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/login/page.tsx",
+      "bytes": 693,
+      "lines": 20,
+      "sha256": "f2a322cb01ca4379a7de45ed6c3c6b519cb5f69a6f387b0eca463b5dc89f4098",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/page.tsx",
+      "bytes": 431,
+      "lines": 12,
+      "sha256": "b1b9bf13166fb61d4e6cfeb534ce338d7568fcc114733753f76d5dc9153968cd",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/privacy/page.tsx",
+      "bytes": 2154,
+      "lines": 41,
+      "sha256": "bf095462669e2813f144d0bbec8e711833252bd8df47d02b95701a19817d0046",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/profile/page.tsx",
+      "bytes": 5856,
+      "lines": 148,
+      "sha256": "cca993e6dc580cf992368fe05220f288cd364224da941e8e078f9d09c661e3e6",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "app/reception/layout.tsx",
+      "bytes": 1157,
+      "lines": 29,
+      "sha256": "4a7d9f6d56350d019493bac9fd4f532ab3b435de97468afa6d70f6ed097d0c58",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/reception/page.tsx",
+      "bytes": 225,
+      "lines": 10,
+      "sha256": "44efde9ec6afbacbc68b3f6df11e7617d9eb8632c38e0629e2e2d16bf7b79060",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/reset-password/page.tsx",
+      "bytes": 6551,
+      "lines": 126,
+      "sha256": "8a0f161c105e27b0ca7d6b32c01f20d6d3a76f94b9526d40c65514dca20cc48b",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "app/security/mfa/page.tsx",
+      "bytes": 548,
+      "lines": 17,
+      "sha256": "763e80c712b7f9a1093b3473e36094d7f20b389ccef7aabd9333be35cea753cb",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/signup/page.tsx",
+      "bytes": 702,
+      "lines": 20,
+      "sha256": "db208c4c8d1498b0d79d16fa621a93f983ccff2f4e3f916abfeaedabdbeaff0b",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/terms/page.tsx",
+      "bytes": 2375,
+      "lines": 42,
+      "sha256": "d8f662adb087203284997f00623c583025bae593e1844c0f67d8c0ff94fa6ef0",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "app/verify-email/page.tsx",
+      "bytes": 1462,
+      "lines": 39,
+      "sha256": "88b7d98cb1cdbd369c5cea7053608ad09284f701ab0038a8fda5ede4a2c7e091",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "app/workspace/page.tsx",
+      "bytes": 2893,
+      "lines": 52,
+      "sha256": "beadfc6a3e814a2317a75660b6bd654860409a5d25ef73529db5c4b280112d48",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/account-status-card.tsx",
+      "bytes": 2553,
+      "lines": 50,
+      "sha256": "f18cbe024be5799ea2bcbe732acd23dce4d9f5b332dd5fc3381e9da10264fc7e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/admin/branding-manager.tsx",
+      "bytes": 5530,
+      "lines": 101,
+      "sha256": "f28dadda8e9c33e413d0bafae256c71daf1507ae72de0554286aac82c8a7dde3",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/admin/department-manager.tsx",
+      "bytes": 7896,
+      "lines": 161,
+      "sha256": "af3d633af9a47f6d0c3efc18feb433eb1ce83800f92da16ef292382b1460b20c",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/admin/doctor-manager.tsx",
+      "bytes": 11104,
+      "lines": 217,
+      "sha256": "747c7bfc55324e16cbccc2268094d40d942e778d7a5ab7a333f2a99e58d1d1a6",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/admin/fee-manager.tsx",
+      "bytes": 9281,
+      "lines": 119,
+      "sha256": "bc4d798cdeab771fd3453ff3575368734c4f49066dd27852b32eb413aafe2288",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/app-nav.tsx",
+      "bytes": 3183,
+      "lines": 74,
+      "sha256": "65d4cc87dea9e96c8f5fd334ba8379eafeb13356035dd5d09712d4a6b54c5941",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/appointment-actions.tsx",
+      "bytes": 10688,
+      "lines": 229,
+      "sha256": "f86899d3184e76b94480c3fc3258ebe3a20882c86c4f13209eceabbed6d69e06",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/appointments-browser.tsx",
+      "bytes": 6712,
+      "lines": 133,
+      "sha256": "408bd18cb5b934f878726f046819c887436c3ae4129d5a01ee60a3134b5674d9",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/auth/auth-shell.tsx",
+      "bytes": 5462,
+      "lines": 96,
+      "sha256": "418ae5402a7144d9cc318843b289a84ee56241e5ac1bc925a8fc8904058d52f1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/auth/fields.tsx",
+      "bytes": 6037,
+      "lines": 114,
+      "sha256": "1e9b2a44cfad7aad2276b8ceb26af137bdd74d964a885f7df61c7f58fc4afbfd",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/auth/forgot-password-form.tsx",
+      "bytes": 2074,
+      "lines": 41,
+      "sha256": "d77fa4360c91d0b77e40b1078d487d092ae7714cb6570e8017e53232c7dde1bf",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/auth/mfa-flow.tsx",
+      "bytes": 7860,
+      "lines": 164,
+      "sha256": "291d650b99898dfe83a63bf4cd53c3f3cbfb573ada0c72145cf86c485acd6747",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/auth-form.tsx",
+      "bytes": 9260,
+      "lines": 188,
+      "sha256": "fdcddf8197b8c67e535963044ca2587878a21b742b325939bdf59c5f77a2d8a2",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/availability-calendar.tsx",
+      "bytes": 10201,
+      "lines": 245,
+      "sha256": "762a5232d134bf4d7fb610e2f2d70bc3115ca679c6c010e70d1d6b0dc0f96480",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/availability-rule-editor.tsx",
+      "bytes": 7518,
+      "lines": 175,
+      "sha256": "6324e2f88442334161f5a0f769c8c2a66312061e7761579e62e2b336e7989a1a",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/availability-tabs.tsx",
+      "bytes": 2751,
+      "lines": 71,
+      "sha256": "b24cb3c063fe6264cee9136e36bdd15ebedc37eb9262abddfae050ce27f38578",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/booking-wizard.tsx",
+      "bytes": 22806,
+      "lines": 505,
+      "sha256": "a842a4f80411135d76ba4e03624865edecb3f19cb4eb1ee2e77c4cfe65d8fc9d",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/clinical-status-toggle.tsx",
+      "bytes": 13541,
+      "lines": 290,
+      "sha256": "6b3b31925e18ff47790bf1d01dd39e1d04edfb374f5a8afd326963d6450b9868",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/consultation-note-form.tsx",
+      "bytes": 4321,
+      "lines": 98,
+      "sha256": "5e483b433e0883a0c20878ce0debe1c2c31cae2c513292aa14bc723fd2316483",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/dashboard-refresh.tsx",
+      "bytes": 839,
+      "lines": 28,
+      "sha256": "abfe0cde82d5f5102a9b3e896456847ecb631172eb280eab780ec293d51679f2",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/doctor-photo-uploader.tsx",
+      "bytes": 4855,
+      "lines": 98,
+      "sha256": "8ff4710f734ad7961dbac98c70140ee6154ae605958d48aa7adb995632484c21",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/doctor-profile-form.tsx",
+      "bytes": 13124,
+      "lines": 170,
+      "sha256": "24f64ac622c16f142241a01907ad4cd4087b19ab3a4cfb81b9083e3759e0177a",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/doctor-queue.tsx",
+      "bytes": 10654,
+      "lines": 240,
+      "sha256": "85c6b1ecc2ef689d3b6c888e05dc75dba72c30626987bc252c2a4eaf66fe590d",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/document-actions.tsx",
+      "bytes": 1568,
+      "lines": 52,
+      "sha256": "353888cfc3f4fcf998168c70a78f67dce46d2c67c683ab69ff866b88a5007842",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/document-list.tsx",
+      "bytes": 2380,
+      "lines": 44,
+      "sha256": "e1c806bd110ff612680ec56a8ec2eda0ba603675df67b623d9d4a8a7fb675372",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/document-uploader.tsx",
+      "bytes": 10859,
+      "lines": 243,
+      "sha256": "72ae25d0b2bf6dc20c1d874f07c0249bea7a6a33084ed28c14dc39c53559cfe0",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/earlier-appointment-request.tsx",
+      "bytes": 6368,
+      "lines": 141,
+      "sha256": "98736a15bf59122cb29870133525768aceebb0214e1c2d3f0eb601ddac4d0619",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/earlier-slot-options.tsx",
+      "bytes": 3000,
+      "lines": 73,
+      "sha256": "487f57d6a36f81d3ceb2705b0eff778fd981e6c7146e846b43e0e43a5ca9b58b",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/legal-page.tsx",
+      "bytes": 1301,
+      "lines": 23,
+      "sha256": "49fd9d57ba2694737f3881a690367e93ce99d4dc425e314b88e7796f428d96f5",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/modal.tsx",
+      "bytes": 1862,
+      "lines": 65,
+      "sha256": "9f37b12e10fd9690f3be5ce33098344b0aa1bb077fa68a1566f0d19d26730709",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/notification-bell.tsx",
+      "bytes": 7541,
+      "lines": 170,
+      "sha256": "7a97856624ddfee702c1e842950fa366d8c452682f2ee35f87becb41fd75d07e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/notification-list.tsx",
+      "bytes": 4209,
+      "lines": 102,
+      "sha256": "97d02c18d1f9cc42b9a3ce8bdc374477c0b9b39239c008d0e4bf76c5259ff0d6",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/patient-details-form.tsx",
+      "bytes": 25296,
+      "lines": 395,
+      "sha256": "faf93918fdbb870ddd41fc132e47b4542ce2c47731926f2e8d65cf448766c5a5",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/patient-profile-card.tsx",
+      "bytes": 4366,
+      "lines": 100,
+      "sha256": "25b6794ad8416a4d62a1c6780ded7c5f052afa638800978524fe3569c2267a26",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/payment-method-picker.tsx",
+      "bytes": 8491,
+      "lines": 190,
+      "sha256": "97684cdad005c5955497aa0d9a2f18e735612ff3e2b66e955ade5f179242b65a",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/portal-shell.tsx",
+      "bytes": 10431,
+      "lines": 240,
+      "sha256": "7d929075dd10706cb34f45ffa074c6216a8ed4377643e0f9c5d38450b11a9bfc",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/reception-dashboard.tsx",
+      "bytes": 14509,
+      "lines": 303,
+      "sha256": "a4ee078eaa2e18ac6a9fcd95dc75e519a48d00327d7a8513a822dad2997a7b6c",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/schedule-blocks-editor.tsx",
+      "bytes": 8734,
+      "lines": 221,
+      "sha256": "c4f030e6393815dc43ca9352098688bc92ab1965a505ce74ed449df70728413e",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/staff-profile-form.tsx",
+      "bytes": 4909,
+      "lines": 110,
+      "sha256": "d0cff4a6339753a98fd03237c15f8b2b3b0f630db7a3fc465bcb86255da5a85f",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/status-badge.tsx",
+      "bytes": 1079,
+      "lines": 33,
+      "sha256": "4799a43f2e00fe61135217e7ecbe9112c1e57319066002dafb48bd563f342a38",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/stripe-card-payment.tsx",
+      "bytes": 3388,
+      "lines": 86,
+      "sha256": "1f584f027813c13c70ef49962798cbc4d5f2857fc55475ebcec1bf7857c3c11b",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/stripe-payment-return.tsx",
+      "bytes": 3884,
+      "lines": 100,
+      "sha256": "70693fe792de4b08580ed91e5f90fcf25eb0ff98cf37a3a13556ef23cf331fce",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/ui.tsx",
+      "bytes": 3870,
+      "lines": 72,
+      "sha256": "0f260deaf2fc448de121c2de736e7d5ba4b0842f190f43f1baba29027d4bb7dc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/visit-duration-editor.tsx",
+      "bytes": 7158,
+      "lines": 177,
+      "sha256": "71dd23fd2519922f4116234af172334f893505df513c21d44a8915f12ad3ceeb",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/visit-note.tsx",
+      "bytes": 1414,
+      "lines": 44,
+      "sha256": "9bd8a183fd09bdd78a568be87f38d817bb7d06128205cc83905758ae3a38fbea",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/waitlist-join-form.tsx",
+      "bytes": 3383,
+      "lines": 83,
+      "sha256": "5d69e1b4b9da015fd27e6f1a808ca8d160c85bfcd0fc4fdd55996eb09bdff7e6",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/waitlist-panel.tsx",
+      "bytes": 8378,
+      "lines": 193,
+      "sha256": "3d5dfe22542d590792eed1e9d3f3e503266bc1dde795693a2449804f8e7cba9f",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/components/weekly-availability-editor.tsx",
+      "bytes": 21874,
+      "lines": 476,
+      "sha256": "5df65de8882ebc781c5cba0acf436a46ba7d202fc481f7704f43a788d1182b5b",
+      "client": true,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/api.ts",
+      "bytes": 830,
+      "lines": 28,
+      "sha256": "fae3dd13cbe780e6218db770ca485bdc8adafede9634b930708c490b87d85d4b",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/notification-copy.ts",
+      "bytes": 4239,
+      "lines": 55,
+      "sha256": "0ed1bbf221ff57b1cb833e8584c55b97aaaff63977ba58cdfc5574eb71ea5259",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/profile-navigation.ts",
+      "bytes": 277,
+      "lines": 7,
+      "sha256": "92f936378f1a62344754e2f1fcf1d1e8393e36c1e81c6d2d13ed4a7bdae7b3c8",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/queue.ts",
+      "bytes": 1105,
+      "lines": 19,
+      "sha256": "cedb865cb1ed9b12c48606490e1bd4214320761f63ad056d762152da8cf405ff",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/refund-policy.ts",
+      "bytes": 1536,
+      "lines": 34,
+      "sha256": "276d84c1f01c1d4d6c5ebc866ffc244c86ae75813a2fc97302e9bd9722400d41",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/supabase/admin.ts",
+      "bytes": 432,
+      "lines": 11,
+      "sha256": "bec6aeee0725971bf981fc1ee039b71afc41197e24a8ef8f58adc67b6bbcd14d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/supabase/browser.ts",
+      "bytes": 341,
+      "lines": 9,
+      "sha256": "b92f6fb7909eb650062041b8bff7fcceac07b1b9699988e795ce5a860698c5a2",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/supabase/middleware.ts",
+      "bytes": 1483,
+      "lines": 47,
+      "sha256": "710f0c27ae4c9311f451e01b88ee1663fb4db260f9dfa72b76fe564fb268c475",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/lib/supabase/server.ts",
+      "bytes": 645,
+      "lines": 21,
+      "sha256": "701e6e84ea04dd1d6d842d38d0c4f3e06386d37839b2839054bcd2f824e6aa9c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/cron.ts",
+      "bytes": 654,
+      "lines": 19,
+      "sha256": "82c4059559d3750d620a44bfb25c8e0faceecb40eb6005c06af429e5cbfeaff1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/mfa-policy.ts",
+      "bytes": 1394,
+      "lines": 33,
+      "sha256": "cff99fc6a77dee0317cf45ab8cd1e523b962d6bb7bd46599900f9e5a4f191d9d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/mfa.ts",
+      "bytes": 2380,
+      "lines": 58,
+      "sha256": "9639d1342fc636cec0e8ea1196f7c494beb8a8d9b874484059798813a17a54f3",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/redirect.ts",
+      "bytes": 189,
+      "lines": 4,
+      "sha256": "62a9c51c75f3d6c8698e6d4e4c8ba45b8cc0b09f3a2b9c6ce547d93b03a3a074",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/require-patient.ts",
+      "bytes": 124,
+      "lines": 3,
+      "sha256": "ec7955ea8ca5490bf20956fc2265f1dc7e4f86f3395321f361388d9b5e2e2f4f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/require-user.ts",
+      "bytes": 3605,
+      "lines": 100,
+      "sha256": "c08a0afd06fb88a0c30a5789ab91aedc2abb6a1a36c3a492d328bc38f90b350e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/auth/trusted-device.ts",
+      "bytes": 2737,
+      "lines": 57,
+      "sha256": "127713673ffb4d2e3e0fcfb4a5480de7ebf392897754b0d36a6d7e34cb864e26",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/db.ts",
+      "bytes": 598,
+      "lines": 16,
+      "sha256": "751cd9c2ee7d5234c281c34ac493b22766600fe677192c0e292eb1204e449640",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/env.ts",
+      "bytes": 1250,
+      "lines": 31,
+      "sha256": "e8d2f9b95e528c8c06ff4de3c9d72742003aac1feaaebc38345d0346ae262767",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/errors.ts",
+      "bytes": 828,
+      "lines": 34,
+      "sha256": "eb49e904175da052aa06e0c8901b85617d375c2a566c8ebba3854bc7d1b0c907",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/http.ts",
+      "bytes": 1224,
+      "lines": 30,
+      "sha256": "71a4d214d7cdbad47c8afa30e4e5d7003bed2f8c8777f4d1849c3a63dde13d22",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/lib/doctor-status.ts",
+      "bytes": 1162,
+      "lines": 22,
+      "sha256": "c59d3f3ec28b785629fd502baf05ab0ff66f65caa7ed3d4bf2198a0561ca6129",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/lib/earlier-slot.ts",
+      "bytes": 1124,
+      "lines": 23,
+      "sha256": "62f5ef4b6dee47e9bac852da989f209c3c86402eff83a9fc91c41c2f4acd6f76",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/lib/image-type.ts",
+      "bytes": 611,
+      "lines": 11,
+      "sha256": "312b97985c75228e9f20bae34577396797a3ca1102207cb9d6144fc17deffaed",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/lib/wall-time.ts",
+      "bytes": 1615,
+      "lines": 34,
+      "sha256": "babec960908f497cd3c036ca835b50af4d1bfa920815d50142aff691b6bab1dc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/admin-doctor-service.ts",
+      "bytes": 9945,
+      "lines": 214,
+      "sha256": "6fbf3aca12fbb29a22a7afb0ae0e298a83d837d34641dece634b2370fa3e2307",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/availability-service.ts",
+      "bytes": 5997,
+      "lines": 141,
+      "sha256": "bf50593044be923f3300585772c2d5332e9ad96564933667dae5a09299f94be5",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/booking-service.ts",
+      "bytes": 21700,
+      "lines": 475,
+      "sha256": "e1c10ed514d5888aca2d29d57512685f68767cde3127313831d24c289b755cbc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/branding-service.ts",
+      "bytes": 4406,
+      "lines": 105,
+      "sha256": "bc06981603a6c50ed97441ee5728c37fc7ca3ed21ad7e2d55b485e226afa5499",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/consultation-note-service.ts",
+      "bytes": 5027,
+      "lines": 130,
+      "sha256": "c751ad77b80c6e1093327ffa76f91adf3972eff20df40114960e251c987f893c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/doctor-photo-service.ts",
+      "bytes": 3128,
+      "lines": 68,
+      "sha256": "719ab9a14a434a665e5e15665fba3f5bd17fcfae173c261b851d9c7e6138cdc0",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/doctor-status-service.ts",
+      "bytes": 15563,
+      "lines": 375,
+      "sha256": "4598d8eaf9ca700a39699601f69cc6d284de4f2874ed3b7430bad2aca19bb907",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/duration-estimator.ts",
+      "bytes": 2299,
+      "lines": 52,
+      "sha256": "63c8b98bac29ac337d636df1f712115b4cf3877eed25be7b4cf0c1625a21a56c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/fee-service.ts",
+      "bytes": 1266,
+      "lines": 41,
+      "sha256": "4551ec57ac40332196ebbb1e7c8286834d2b1f8513da121a2a262eaf79497447",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/invitation-service.ts",
+      "bytes": 2798,
+      "lines": 47,
+      "sha256": "798191bc64716ea29a0279101019e43b558f0ef29000f91fb1e8988ee944fb05",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/medical-document-service.ts",
+      "bytes": 12993,
+      "lines": 280,
+      "sha256": "a40a3485b41bb0864cc4d5471d3143adbe9bc98ab843edb32c6a7b19508b90bd",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/outbox-service.ts",
+      "bytes": 2669,
+      "lines": 84,
+      "sha256": "0eb4ab43f172057fe3383947ce4aa85a7aee72ebcb9339b68a3bfad000f89942",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/patient-appointment-list.ts",
+      "bytes": 3194,
+      "lines": 90,
+      "sha256": "8c62ace520fe43fed113848cb1cb2d0e883287ef46dc93ed9fcf46f665f21047",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/payment-service.ts",
+      "bytes": 22132,
+      "lines": 461,
+      "sha256": "9893a6bfb3a817edc366c667041b84def24b7af5ff8d5455bb49997e54315ae6",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/reception-service.ts",
+      "bytes": 6399,
+      "lines": 162,
+      "sha256": "d30091966db5c8fad00b2de1530a3ce922a6e71beaf44637d7a59beda92c5553",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/recommendation-service.ts",
+      "bytes": 1764,
+      "lines": 40,
+      "sha256": "e69c1a9417c85bbb8ffc2b0768fc61d6b115ac0a1165ef3c0c4ac00efa7df0d9",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/waitlist-service.ts",
+      "bytes": 21749,
+      "lines": 462,
+      "sha256": "7037a9301f39988354dc3406da14bf94daeae1444d5956a23ae20138a4046894",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/services/weekly-template-service.ts",
+      "bytes": 9364,
+      "lines": 218,
+      "sha256": "ab1d57e0c262612f2c8f5855e1a7cf08f8a790cc5c0b8d8b29cabeb2cebfbb70",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/validation/admin-and-notes.ts",
+      "bytes": 1846,
+      "lines": 51,
+      "sha256": "24d1d2e89370e03bea1752bf9fc31813b6c8a8ea1c50c125f297b8d1d532bd97",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/validation/appointment.ts",
+      "bytes": 6408,
+      "lines": 150,
+      "sha256": "e60108b0769a7b05c5ef1aa93a2818fa2036f324a66e58a02f7077dd9a4981ad",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "src/server/validation/availability.ts",
+      "bytes": 1870,
+      "lines": 52,
+      "sha256": "8b7ba5930f282283f77ba827229d43beaf8e525148682a50bc3be318d91fd544",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/apply-integrity.ts",
+      "bytes": 643,
+      "lines": 21,
+      "sha256": "c558dfa867ecb8d1606ab5c17d40fe0b36567a49dda713ef5fb5b92f4d695a89",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/apply-supabase.ts",
+      "bytes": 863,
+      "lines": 27,
+      "sha256": "b8f623d922ab97d6890c1bf1bea263999c355bdcba25a31fbf1b50849a51b16c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20260827124102_init/migration.sql",
+      "bytes": 20545,
+      "lines": 540,
+      "sha256": "b09777973dbc995b2c86525f5c515871dedde606fd33335ae84e79f6b7427893",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20260915213000_staff_invitations/migration.sql",
+      "bytes": 1388,
+      "lines": 26,
+      "sha256": "c47f84a008f88f683dc57c07de2f8886496a19f3280883742bf3c976d5266823",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20260918073824_transfer_offer_department_and_initiator/migration.sql",
+      "bytes": 660,
+      "lines": 17,
+      "sha256": "8168cfc0524f120e3444760b0419345f72ae6ae0b2de508151bfdc9fbcab3049",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20260919092712_visit_durations_waitlist_checkout/migration.sql",
+      "bytes": 2932,
+      "lines": 70,
+      "sha256": "c80f8ee364d59a4e877959a313cf50e4aec4b777253a206a7c969f9939389a0e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20260920080356_patient_profile_details/migration.sql",
+      "bytes": 727,
+      "lines": 17,
+      "sha256": "669567ef6d1c4aa1b8fb1f87ebe5c6fd4771528d57ee288919f41993b7bc7c51",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261005020000_consultation_notes_doctor_offboarding/migration.sql",
+      "bytes": 1943,
+      "lines": 48,
+      "sha256": "0a5029acadcf25399ee7cdd2d937ba6817a67c4da31346a1726dd16cf2356de2",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261006000000_medical_documents/migration.sql",
+      "bytes": 1316,
+      "lines": 29,
+      "sha256": "d75f4c477ca18dacd43871836256b2d03c3b990c034599ded79d984fef34f66d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261007000000_trusted_devices_site_settings/migration.sql",
+      "bytes": 1197,
+      "lines": 34,
+      "sha256": "9edd3f2e6c67906216dabb579f679443b4c57e913d64cbf0e961e7fb8a5e87de",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261015000000_global_doctor_fee_scopes/migration.sql",
+      "bytes": 1283,
+      "lines": 28,
+      "sha256": "24736b7c34c436ea242f3c2f9425dcbac155a62ec45a265b67beacfb6df87bc7",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261015022630_global_doctor_fee/migration.sql",
+      "bytes": 245,
+      "lines": 6,
+      "sha256": "f67ffdc8eac8c2409a2c7be6fb15455feb17d05a2d78014ef70b048ec78a9829",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261015023000_cleanup_legacy_fee_index/migration.sql",
+      "bytes": 89,
+      "lines": 2,
+      "sha256": "e2b8e1d2a3f005fade2625693e3969385f3d0504a8779b6ed202b5c9f7aca997",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261017000000_doctor_status_window/migration.sql",
+      "bytes": 251,
+      "lines": 6,
+      "sha256": "cab7ea4f45dc718575ac6c0101228d4260772155bd6401a5eaecc4474a39720d",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261018000000_earlier_appointment_waitlist/migration.sql",
+      "bytes": 604,
+      "lines": 10,
+      "sha256": "519868b433656f3f56e8df7c90931b23c55fb0f61969c0b5913defb3aec42234",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261029000000_document_security_scan/migration.sql",
+      "bytes": 290,
+      "lines": 8,
+      "sha256": "352f19a51989020233faa28c5db48ba53cf2472ea562002a1123cd8d54a5835e",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261030000000_disable_document_malware_scanning/migration.sql",
+      "bytes": 65,
+      "lines": 2,
+      "sha256": "fedfd265a6fe69d0cbbcbc2733bfe9a34052f735b528117800dfcfd4b948f170",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/20261030000001_default_documents_to_unscanned/migration.sql",
+      "bytes": 88,
+      "lines": 3,
+      "sha256": "b5e3e1eaebde4d74fc14e6c635e16ebbbfc85f3175872f4a58c3e14692c1cbd6",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/migrations/migration_lock.toml",
+      "bytes": 128,
+      "lines": 4,
+      "sha256": "99836963713b4f5b269ad49af0ed3d7b0b2e336115c2f92dc9ac683d139d0900",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "bytes": 32586,
+      "lines": 723,
+      "sha256": "5c3b1c724f7c4cb73874772297b10361e44c0bbf048159e890f8ff1d2a18cef4",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/seed.ts",
+      "bytes": 12476,
+      "lines": 414,
+      "sha256": "f12d28b7abec5dea22d3cf825f28edd92466137d23dc10c8b66453ff7170b6c0",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "prisma/sql/postgres_integrity.sql",
+      "bytes": 3105,
+      "lines": 97,
+      "sha256": "6d200c8c5b1ec1154fcffdaec6ddce90f50871a0be5d161c33c57bc52ec56bbc",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/cli-latest",
+      "bytes": 8,
+      "lines": 1,
+      "sha256": "777fd6d651101226cf5d67775d803518c5e94912772c3f936a458353b58ec9d1",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/gotrue-version",
+      "bytes": 8,
+      "lines": 1,
+      "sha256": "165691a635c13b4e2094d17132e0e710bd0c2c1fed3219f6487d2262c7031dec",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/linked-project.json",
+      "bytes": 153,
+      "lines": 1,
+      "sha256": "1fbed4f5ad6c42687c81587f851865ff85fc964d12a27a34f2371e72a568a6ea",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/pooler-url",
+      "bytes": 93,
+      "lines": 1,
+      "sha256": "7b15298c596f0d44c58363738dcb25f266856cef44afe6affb1b7ea177e44fe0",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/postgres-version",
+      "bytes": 10,
+      "lines": 1,
+      "sha256": "5da98c3fd17451a6b750defc3f909734159fa4e246242d12718a431dd766956a",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/project-ref",
+      "bytes": 20,
+      "lines": 1,
+      "sha256": "9b4c8f0e21008ee930851518722068b8dc30a1032403d49a7b2f2def70f89f8c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/rest-version",
+      "bytes": 6,
+      "lines": 1,
+      "sha256": "bf0d86a5151449252dabf9733a60403a94effb78292cc0be34a2bfd9da5fccef",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/storage-migration",
+      "bytes": 28,
+      "lines": 1,
+      "sha256": "406e7056bf17f39abf84c29572d33403f904c2f5f3109a5e347d0a84084286c9",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/.temp/storage-version",
+      "bytes": 7,
+      "lines": 1,
+      "sha256": "a0ec34274c004c0ccd8c24f5cd2419cc594d7713e03664aff5817d670949bff7",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/migrations/20260826_auth_profiles_rls.sql",
+      "bytes": 6314,
+      "lines": 145,
+      "sha256": "039d483ca99ff0324e74e8399f3232ab17f4bf4192e14637e17bde89f87ce04f",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/migrations/20260904080626_auth_profiles_rls.sql",
+      "bytes": 6458,
+      "lines": 145,
+      "sha256": "d6198191c8d88e9120e5fe935967cde19fc39499f9448057e23fa4aca5947c3a",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "supabase/migrations/20260914220000_auth_signup_prerequisites.sql",
+      "bytes": 2208,
+      "lines": 63,
+      "sha256": "ea12e0a13ee3f40bb0b72b14ec1e39ce166d575ee43c75569f4e8120ca73fc43",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": "tests/integration/booking-service.test.ts",
+      "bytes": 2662,
+      "lines": 61,
+      "sha256": "0c4e3d8bd2eb6f130b0e289b3a56bd7e8d77fc2c54273ed2e4f7dc07e04d4e5c",
+      "client": false,
+      "testCases": 4
+    },
+    {
+      "path": "tests/unit/auth-redirect.test.ts",
+      "bytes": 491,
+      "lines": 13,
+      "sha256": "dfb80971181ff020b5c0ec8706ae7b8935e612e5bc74f58a211c7cfa0da42a12",
+      "client": false,
+      "testCases": 2
+    },
+    {
+      "path": "tests/unit/availability-validation.test.ts",
+      "bytes": 1002,
+      "lines": 30,
+      "sha256": "dfde6e98ea678e349dea8f809071cd6050cae57bd384370e618e07ed8e8dd531",
+      "client": false,
+      "testCases": 3
+    },
+    {
+      "path": "tests/unit/availability-week-validation.test.ts",
+      "bytes": 3101,
+      "lines": 85,
+      "sha256": "0641839b32ad6b6023258e0642557a3655f55854d4e53a81363201be96c0cecf",
+      "client": false,
+      "testCases": 10
+    },
+    {
+      "path": "tests/unit/cron-auth.test.ts",
+      "bytes": 1332,
+      "lines": 38,
+      "sha256": "dc74469e432cd1a8e0f0e2bf745880618df3fec4c311643b8b2ae3411ce3cdc8",
+      "client": false,
+      "testCases": 3
+    },
+    {
+      "path": "tests/unit/duration-estimator.test.ts",
+      "bytes": 995,
+      "lines": 31,
+      "sha256": "b2f41a9e2b3e9bb44391533e0926636c5be6e34ccafe2e1cfcbf13a0e198749f",
+      "client": false,
+      "testCases": 2
+    },
+    {
+      "path": "tests/unit/earlier-slot.test.ts",
+      "bytes": 1777,
+      "lines": 52,
+      "sha256": "f4695aa66c18dd330b1f198b45998b3149cbfbfacb8e72d4eb259f0f53d668bf",
+      "client": false,
+      "testCases": 4
+    },
+    {
+      "path": "tests/unit/medical-document-security.test.ts",
+      "bytes": 6631,
+      "lines": 155,
+      "sha256": "7ce0c0f0e3b1960295d050773a68f8a485becae125ceb09f170b5c2137eb583b",
+      "client": false,
+      "testCases": 6
+    },
+    {
+      "path": "tests/unit/patient-payment-summary.test.ts",
+      "bytes": 1596,
+      "lines": 43,
+      "sha256": "65da454bf57c8cfeab9b86b1762350201407fa99f6a14fdea59a1f004690f5ed",
+      "client": false,
+      "testCases": 3
+    },
+    {
+      "path": "tests/unit/patient-profile-validation.test.ts",
+      "bytes": 2715,
+      "lines": 67,
+      "sha256": "22774b09013af4e4b30e200cb0541bb29d8df4efd53e443f9cdc6e420b8b9e6f",
+      "client": false,
+      "testCases": 7
+    },
+    {
+      "path": "tests/unit/payment-service.test.ts",
+      "bytes": 10014,
+      "lines": 234,
+      "sha256": "ab2a6782e2ea0b6a82ae48441e2a6f762a1a742c2d88e54ffdd4a34fed778207",
+      "client": false,
+      "testCases": 9
+    },
+    {
+      "path": "tests/unit/profile-navigation.test.ts",
+      "bytes": 778,
+      "lines": 21,
+      "sha256": "57ea991ded98859fd83d909909ba63884048939b245c4af4dd9b7f7598907c43",
+      "client": false,
+      "testCases": 4
+    },
+    {
+      "path": "tests/unit/trusted-device-and-branding.test.ts",
+      "bytes": 2765,
+      "lines": 59,
+      "sha256": "102a1ba2324c89a7dd1ded0a0f5abce4bf7f82b868055e39b91aa19701372eab",
+      "client": false,
+      "testCases": 10
+    },
+    {
+      "path": "tests/unit/waitlist-validation.test.ts",
+      "bytes": 875,
+      "lines": 25,
+      "sha256": "c9741cf2605d1204e2ea6aa7790c64b92e5781bdf0b8acf119a3a16380cd7ab0",
+      "client": false,
+      "testCases": 2
+    },
+    {
+      "path": "tests/unit/wall-time.test.ts",
+      "bytes": 1854,
+      "lines": 33,
+      "sha256": "51fc7e61a068de11c8b6611e3193835f176abbadccbfd814fbf5ccd8e855790e",
+      "client": false,
+      "testCases": 4
+    },
+    {
+      "path": "tests/unit/weekly-template-service.test.ts",
+      "bytes": 3065,
+      "lines": 77,
+      "sha256": "5b6391e3b3161c831720156accb03f28155d345c797a2969da6f30e516375a14",
+      "client": false,
+      "testCases": 11
+    },
+    {
+      "path": "scripts/api-smoke.ts",
+      "bytes": 2861,
+      "lines": 90,
+      "sha256": "19e6d720e12dcb38bbf63bfca8588f9ccc07b7eedcfaacc54e4e13b09f1bae2c",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": ".github/workflows/ci-cd.yml",
+      "bytes": 2363,
+      "lines": 80,
+      "sha256": "f1b962a06ff76e795372fdf39596dd7c26efc6332853c1f22bb69af453dd5bd5",
+      "client": false,
+      "testCases": 0
+    },
+    {
+      "path": ".github/workflows/scheduled-jobs.yml",
+      "bytes": 1473,
+      "lines": 39,
+      "sha256": "63ddfc2e6eefa16d0acc5bcf6d1a05fd04aa0bacf614acb34ae56d5d211ce08c",
+      "client": false,
+      "testCases": 0
+    }
+  ],
+  "routes": [
+    {
+      "path": "app/api/v1/admin/branding/route.ts",
+      "methods": [
+        "GET",
+        "PUT",
+        "POST",
+        "DELETE"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/departments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/departments/[departmentId]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/doctors/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/doctors/[doctorId]/departments/[departmentId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/doctors/[doctorId]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/fees/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/fees/[feeId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/invitations/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/invitations/[id]/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/staff/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/admin/staff/[userId]/status/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/appointments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/cancel/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/check-in/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/confirm-attendance/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireUserContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/appointments/[appointmentId]/transfer/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/auth/mfa-status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "getMfaState"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/auth/trusted-device/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "guards": [
+        "getMfaState"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/bootstrap/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": false
+    },
+    {
+      "path": "app/api/v1/departments/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/doctors/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/availability/calendar/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/availability/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/doctors/[doctorId]/status/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "guards": [
+        "requireDoctorContext",
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/documents/[documentId]/view/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireUserContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/health/live/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": false
+    },
+    {
+      "path": "app/api/v1/health/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/invitations/accept/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/jobs/expire-holds/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/jobs/expire-waitlist/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/jobs/process-outbox/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/jobs/send-reminders/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/[appointmentId]/consult/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/[appointmentId]/note/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/appointments/[appointmentId]/transfer/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/week/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/week/[dayOfWeek]/copy/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/week/[dayOfWeek]/route.ts",
+      "methods": [
+        "PUT",
+        "PATCH"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/availability/[ruleId]/route.ts",
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/photo/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "guards": [
+        "requireDoctorContext",
+        "requireStaffMfa"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/schedule-blocks/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/schedule-blocks/[blockId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/doctor/visit-durations/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "guards": [
+        "requireDoctorContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/documents/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/documents/[documentId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/profile/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "guards": [
+        "requireUserContext",
+        "requireStaffMfa"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/me/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "guards": [
+        "requireUserContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/notifications/read-all/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireUserContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/notifications/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireUserContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/notifications/[notificationId]/read/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireUserContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/payments/checkout/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/payments/stripe/sync/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/payments/webhooks/esewa/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/payments/webhooks/stripe/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/reception/cash/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/reception/queue/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/reception/walk-in/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requireRole"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/recommendations/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/waitlist/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": true,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/waitlist/[waitlistId]/confirm/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/waitlist/[waitlistId]/decline/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/api/v1/waitlist/[waitlistId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "guards": [
+        "requirePatientContext"
+      ],
+      "usesJsonValidation": false,
+      "hasErrorCatch": true
+    },
+    {
+      "path": "app/auth/callback/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "guards": [],
+      "usesJsonValidation": false,
+      "hasErrorCatch": false
+    }
+  ]
+}

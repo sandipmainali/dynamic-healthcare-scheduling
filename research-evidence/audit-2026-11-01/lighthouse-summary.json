@@ -1,0 +1,266 @@
+[
+  {
+    "file": "lighthouse-home.json",
+    "version": "12.8.2",
+    "fetchTime": "2026-11-01T10:56:44.495Z",
+    "settings": {
+      "formFactor": "desktop",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "screenEmulation": {
+        "mobile": false,
+        "width": 412,
+        "height": 823,
+        "deviceScaleFactor": 1.75,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate"
+    },
+    "categories": {
+      "performance": 86,
+      "accessibility": 100,
+      "best-practices": 100
+    },
+    "metrics": {
+      "first-contentful-paint": {
+        "value": 1300.3484999999998,
+        "unit": "millisecond"
+      },
+      "largest-contentful-paint": {
+        "value": 1824.899,
+        "unit": "millisecond"
+      },
+      "speed-index": {
+        "value": 1300.3484999999998,
+        "unit": "millisecond"
+      },
+      "total-blocking-time": {
+        "value": 133.5,
+        "unit": "millisecond"
+      },
+      "cumulative-layout-shift": {
+        "value": 0.0011009827551214982,
+        "unit": "unitless"
+      },
+      "interactive": {
+        "value": 2460.6490000000003,
+        "unit": "millisecond"
+      },
+      "total-byte-weight": {
+        "value": 229627,
+        "unit": "byte"
+      }
+    },
+    "a11yFailures": [],
+    "javascript": {
+      "requests": 4,
+      "transferBytes": 135957,
+      "resourceBytes": 450221
+    },
+    "warnings": []
+  },
+  {
+    "file": "lighthouse-login-desktop.json",
+    "version": "12.8.2",
+    "fetchTime": "2026-11-01T10:58:55.571Z",
+    "settings": {
+      "formFactor": "desktop",
+      "throttling": {
+        "rttMs": 40,
+        "throughputKbps": 10240,
+        "requestLatencyMs": 0,
+        "downloadThroughputKbps": 0,
+        "uploadThroughputKbps": 0,
+        "cpuSlowdownMultiplier": 1
+      },
+      "screenEmulation": {
+        "mobile": false,
+        "width": 1350,
+        "height": 940,
+        "deviceScaleFactor": 1,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate"
+    },
+    "categories": {
+      "performance": 99,
+      "accessibility": 100,
+      "best-practices": 100
+    },
+    "metrics": {
+      "first-contentful-paint": {
+        "value": 321.62874999999997,
+        "unit": "millisecond"
+      },
+      "largest-contentful-paint": {
+        "value": 865.62875,
+        "unit": "millisecond"
+      },
+      "speed-index": {
+        "value": 611.8689241867103,
+        "unit": "millisecond"
+      },
+      "total-blocking-time": {
+        "value": 59,
+        "unit": "millisecond"
+      },
+      "cumulative-layout-shift": {
+        "value": 0.00006910515716662288,
+        "unit": "unitless"
+      },
+      "interactive": {
+        "value": 865.6287500000001,
+        "unit": "millisecond"
+      },
+      "total-byte-weight": {
+        "value": 309850,
+        "unit": "byte"
+      }
+    },
+    "a11yFailures": [],
+    "javascript": {
+      "requests": 12,
+      "transferBytes": 222433,
+      "resourceBytes": 739102
+    },
+    "warnings": []
+  },
+  {
+    "file": "lighthouse-reset-desktop.json",
+    "version": "12.8.2",
+    "fetchTime": "2026-11-01T11:00:04.128Z",
+    "settings": {
+      "formFactor": "desktop",
+      "throttling": {
+        "rttMs": 40,
+        "throughputKbps": 10240,
+        "requestLatencyMs": 0,
+        "downloadThroughputKbps": 0,
+        "uploadThroughputKbps": 0,
+        "cpuSlowdownMultiplier": 1
+      },
+      "screenEmulation": {
+        "mobile": false,
+        "width": 1350,
+        "height": 940,
+        "deviceScaleFactor": 1,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate"
+    },
+    "categories": {
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100
+    },
+    "metrics": {
+      "first-contentful-paint": {
+        "value": 318.66475,
+        "unit": "millisecond"
+      },
+      "largest-contentful-paint": {
+        "value": 652.7765,
+        "unit": "millisecond"
+      },
+      "speed-index": {
+        "value": 318.66475,
+        "unit": "millisecond"
+      },
+      "total-blocking-time": {
+        "value": 42,
+        "unit": "millisecond"
+      },
+      "cumulative-layout-shift": {
+        "value": 0.001046026325774159,
+        "unit": "unitless"
+      },
+      "interactive": {
+        "value": 652.7765000000002,
+        "unit": "millisecond"
+      },
+      "total-byte-weight": {
+        "value": 278183,
+        "unit": "byte"
+      }
+    },
+    "a11yFailures": [],
+    "javascript": {
+      "requests": 7,
+      "transferBytes": 207837,
+      "resourceBytes": 710012
+    },
+    "warnings": []
+  },
+  {
+    "file": "lighthouse-signup-mobile.json",
+    "version": "12.8.2",
+    "fetchTime": "2026-11-01T11:05:44.008Z",
+    "settings": {
+      "formFactor": "mobile",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "screenEmulation": {
+        "mobile": true,
+        "width": 412,
+        "height": 823,
+        "deviceScaleFactor": 1.75,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate"
+    },
+    "categories": {
+      "performance": 86,
+      "accessibility": 100,
+      "best-practices": 100
+    },
+    "metrics": {
+      "first-contentful-paint": {
+        "value": 1083.0088500000002,
+        "unit": "millisecond"
+      },
+      "largest-contentful-paint": {
+        "value": 3255.00885,
+        "unit": "millisecond"
+      },
+      "speed-index": {
+        "value": 1205.212679999997,
+        "unit": "millisecond"
+      },
+      "total-blocking-time": {
+        "value": 306,
+        "unit": "millisecond"
+      },
+      "cumulative-layout-shift": {
+        "value": 0.02892260113601273,
+        "unit": "unitless"
+      },
+      "interactive": {
+        "value": 3337.50885,
+        "unit": "millisecond"
+      },
+      "total-byte-weight": {
+        "value": 308330,
+        "unit": "byte"
+      }
+    },
+    "a11yFailures": [],
+    "javascript": {
+      "requests": 12,
+      "transferBytes": 222432,
+      "resourceBytes": 739101
+    },
+    "warnings": []
+  }
+]

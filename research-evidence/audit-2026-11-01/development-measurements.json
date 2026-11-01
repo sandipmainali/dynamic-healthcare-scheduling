@@ -1,0 +1,141 @@
+{
+  "method": "Isolated next dev --webpack, cold homepage then 20 sequential warm homepage requests; process tree snapshots, not continuous peaks",
+  "pid": 2820,
+  "cold": {
+    "status": 200,
+    "milliseconds": 9679.5522
+  },
+  "warm": {
+    "count": 20,
+    "concurrency": 1,
+    "wallSeconds": 1.332790499999999,
+    "p50ms": 61.265699999999924,
+    "p95ms": 105.09080000000176,
+    "statusCounts": {
+      "200": 20
+    }
+  },
+  "before": null,
+  "afterCold": [
+    {
+      "Id": 8468,
+      "CPU": 0.015625,
+      "WorkingSet64": 7516160,
+      "PrivateMemorySize64": 1290240
+    },
+    {
+      "Id": 2820,
+      "CPU": 0.375,
+      "WorkingSet64": 54886400,
+      "PrivateMemorySize64": 69115904
+    },
+    {
+      "Id": 16352,
+      "CPU": 26.90625,
+      "WorkingSet64": 881520640,
+      "PrivateMemorySize64": 1408061440
+    }
+  ],
+  "afterWarm": [
+    {
+      "Id": 8468,
+      "CPU": 0.015625,
+      "WorkingSet64": 7516160,
+      "PrivateMemorySize64": 1290240
+    },
+    {
+      "Id": 2820,
+      "CPU": 0.421875,
+      "WorkingSet64": 49070080,
+      "PrivateMemorySize64": 61558784
+    },
+    {
+      "Id": 16352,
+      "CPU": 28.625,
+      "WorkingSet64": 889323520,
+      "PrivateMemorySize64": 1415589888
+    }
+  ],
+  "samples": [
+    {
+      "status": 200,
+      "milliseconds": 123.82440000000133
+    },
+    {
+      "status": 200,
+      "milliseconds": 96.2507000000005
+    },
+    {
+      "status": 200,
+      "milliseconds": 68.87289999999848
+    },
+    {
+      "status": 200,
+      "milliseconds": 62.27950000000055
+    },
+    {
+      "status": 200,
+      "milliseconds": 61.265699999999924
+    },
+    {
+      "status": 200,
+      "milliseconds": 61.835399999999936
+    },
+    {
+      "status": 200,
+      "milliseconds": 85.61030000000028
+    },
+    {
+      "status": 200,
+      "milliseconds": 105.09080000000176
+    },
+    {
+      "status": 200,
+      "milliseconds": 76.21689999999944
+    },
+    {
+      "status": 200,
+      "milliseconds": 61.53859999999986
+    },
+    {
+      "status": 200,
+      "milliseconds": 60.415899999999965
+    },
+    {
+      "status": 200,
+      "milliseconds": 54.15699999999924
+    },
+    {
+      "status": 200,
+      "milliseconds": 54.01800000000003
+    },
+    {
+      "status": 200,
+      "milliseconds": 63.45629999999801
+    },
+    {
+      "status": 200,
+      "milliseconds": 44.95390000000043
+    },
+    {
+      "status": 200,
+      "milliseconds": 42.34389999999985
+    },
+    {
+      "status": 200,
+      "milliseconds": 53.86410000000251
+    },
+    {
+      "status": 200,
+      "milliseconds": 60.51940000000104
+    },
+    {
+      "status": 200,
+      "milliseconds": 50.6291999999994
+    },
+    {
+      "status": 200,
+      "milliseconds": 45.44499999999971
+    }
+  ]
+}

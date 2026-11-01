@@ -1,0 +1,75 @@
+{
+  "method": "Hardware baseline transcribed from read-only Get-CimInstance Win32_Processor/Win32_OperatingSystem/Win32_ComputerSystem, Get-PhysicalDisk and Get-Volume tool output during audit; tool versions from installed binaries/packages",
+  "date": "2026-11-01",
+  "timezone": "Asia/Katmandu",
+  "cpu": {
+    "model": "11th Gen Intel Core i5-1135G7 @ 2.40GHz",
+    "cores": 4,
+    "logicalProcessors": 8,
+    "maxReportedClockMHz": 2419
+  },
+  "system": {
+    "manufacturer": "Acer",
+    "model": "Aspire A514-54G",
+    "os": "Microsoft Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": "26300",
+    "architecture": "64-bit"
+  },
+  "memory": {
+    "physicalBytes": 12653486080,
+    "totalVisibleKiB": 12356920,
+    "freePhysicalBaselineKiB": 2062012,
+    "currentFreeBytes": 1623810048,
+    "installedModuleBytes": [
+      4294967296,
+      8589934592
+    ],
+    "installedBytes": 12884901888,
+    "configuredMemoryClockMHz": [
+      2667,
+      2667
+    ]
+  },
+  "storage": {
+    "model": "NVMe Micron_2210_MTFDHBA1T0QFD",
+    "media": "SSD",
+    "reportedBusType": "RAID",
+    "bytes": 1024209543168,
+    "volumes": [
+      {
+        "drive": "C",
+        "totalBytes": 429616263168,
+        "freeBaselineBytes": 83069804544
+      },
+      {
+        "drive": "D",
+        "totalBytes": 592817680384,
+        "freeBaselineBytes": 393251987456
+      }
+    ]
+  },
+  "tools": {
+    "node": "22.17.1",
+    "npm": "11.21.1",
+    "vscode": "1.126.0",
+    "vscodeCommit": "7e7950df89d055b5a378379db9ee14290772148a",
+    "chrome": "156.0.8078.79",
+    "edge": "156.0.4314.50",
+    "typescript": "5.9.3",
+    "eslint": "9.39.5",
+    "vitest": "4.1.11",
+    "prisma": "7.10.0",
+    "next": "16.4.1",
+    "react": "19.2.8",
+    "supabaseJs": "2.112.4",
+    "lighthouse": "12.8.2",
+    "axeCoreInstalled": "4.13.0",
+    "dockerClient": "29.8.2"
+  },
+  "limits": [
+    "Docker daemon unavailable; no database container started",
+    "VS Code extension inventory denied by sandbox",
+    "Measurements describe the observed workstation, not empirical minimum hardware"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "endpoint": "https://registry.npmjs.org/",
+  "method": "5 sequential HEAD requests with fresh HTTPS connections; elapsed phase times from request start, not ICMP RTT; public endpoint unrelated to application hosting",
+  "samples": [
+    {
+      "dnsMs": 59.386300000000006,
+      "tcpMs": 72.2142,
+      "tlsMs": 96.85539999999999,
+      "status": 200,
+      "responseHeadersMs": 111.8437
+    },
+    {
+      "dnsMs": 2.8845000000000027,
+      "tcpMs": 11.569999999999993,
+      "tlsMs": 32.6815,
+      "status": 200,
+      "responseHeadersMs": 48.1465
+    },
+    {
+      "dnsMs": 2.254799999999989,
+      "tcpMs": 10.4786,
+      "tlsMs": 31.817499999999995,
+      "status": 200,
+      "responseHeadersMs": 46.420500000000004
+    },
+    {
+      "dnsMs": 2.0147999999999797,
+      "tcpMs": 9.997899999999987,
+      "tlsMs": 34.604900000000015,
+      "status": 200,
+      "responseHeadersMs": 46.748099999999994
+    },
+    {
+      "dnsMs": 3.228499999999997,
+      "tcpMs": 11.285000000000025,
+      "tlsMs": 32.06209999999999,
+      "status": 200,
+      "responseHeadersMs": 43.814099999999996
+    }
+  ]
+}

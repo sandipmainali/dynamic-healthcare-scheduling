@@ -1,0 +1,6 @@
+{
+  "command": "next build --webpack",
+  "exitCode": 0,
+  "durationSeconds": 66.75051739999999,
+  "isolatedSnapshot": true
+}

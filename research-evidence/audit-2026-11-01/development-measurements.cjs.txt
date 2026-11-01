@@ -1,0 +1,17 @@
+const fs=require('node:fs');const path=require('node:path');const {spawn,execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'../..');const {runtime}=JSON.parse(fs.readFileSync(path.join(__dirname,'runtime-location.json')));
+const env={};for(const key of ['PATH','Path','SystemRoot','SYSTEMROOT','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','ProgramFiles','ProgramFiles(x86)','ComSpec','PATHEXT','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE'])if(process.env[key])env[key]=process.env[key];
+Object.assign(env,{NEXT_TELEMETRY_DISABLED:'1',DATABASE_URL:'postgresql://audit:audit@127.0.0.1:1/audit?connect_timeout=1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:1',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'audit-placeholder',NEXT_PUBLIC_APP_URL:'http://localhost:3108'});
+const child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--webpack','-H','127.0.0.1','-p','3108'],{cwd:runtime,env,windowsHide:true});
+let log='';let readyResolve;const ready=new Promise(resolve=>readyResolve=resolve);let resolved=false;
+for(const stream of [child.stdout,child.stderr])stream.on('data',b=>{log+=b;if(log.includes('Ready in')&&!resolved){resolved=true;readyResolve();}});
+function resources(){const script=`$auditPids = @(${child.pid}); for ($auditDepth=0; $auditDepth -lt 3; $auditDepth++) { $auditChildren = @(Get-CimInstance Win32_Process | Where-Object { $auditPids -contains $_.ParentProcessId } | Select-Object -ExpandProperty ProcessId); $auditPids = @($auditPids + $auditChildren | Select-Object -Unique) }; Get-Process -Id $auditPids -ErrorAction SilentlyContinue | Select-Object Id,CPU,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress`;try {return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-Command',script],{windowsHide:true,encoding:'utf8'}));}catch{return null;}}
+async function get(){const start=performance.now();const r=await fetch('http://127.0.0.1:3108/',{signal:AbortSignal.timeout(60000)});await r.text();return {status:r.status,milliseconds:performance.now()-start};}
+async function main(){
+  const timer=setTimeout(()=>readyResolve(),30000);await ready;clearTimeout(timer);
+  const before=resources();const cold=await get();const afterCold=resources();const start=performance.now();const samples=[];for(let i=0;i<20;i++)samples.push(await get());const wallSeconds=(performance.now()-start)/1000;const afterWarm=resources();
+  const sorted=samples.map(x=>x.milliseconds).sort((a,b)=>a-b);
+  const result={method:'Isolated next dev --webpack, cold homepage then 20 sequential warm homepage requests; process tree snapshots, not continuous peaks',pid:child.pid,cold,warm:{count:20,concurrency:1,wallSeconds,p50ms:sorted[9],p95ms:sorted[18],statusCounts:samples.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{})},before,afterCold,afterWarm,samples};
+  fs.writeFileSync(path.join(__dirname,'development-measurements.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(()=>{fs.writeFileSync(path.join(__dirname,'development-server.txt'),log);try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});}catch{child.kill();}});
