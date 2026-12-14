@@ -391,16 +391,7 @@ async function main() {
     },
   });
 
-  console.log("Seed complete", {
-    password: SEED_PASSWORD,
-    accounts: {
-      patient: patientUser.email,
-      doctor: doctorUser.email,
-      dermatologist: secondDoctorUser.email,
-      receptionist: receptionUser.email,
-      admin: adminUser.email,
-    },
-  });
+  console.log("Seed complete. Fixture accounts created.");
 }
 
 main()
