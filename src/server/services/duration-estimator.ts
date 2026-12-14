@@ -1,10 +1,10 @@
-import type { AppointmentPriority, VisitType } from "@/src/generated/prisma/client";
+import type { AppointmentPriority, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 
 export type DurationFeatures = {
   visitType: VisitType;
-  priority: AppointmentPriority;
   defaultDurationMinutes: number;
-  patientAgeYears?: number | null;
+  patientDateOfBirth?: Date | null;
+  appointmentDate: Date | string;
 };
 
 export type VisitDurationBounds = {
@@ -13,14 +13,18 @@ export type VisitDurationBounds = {
   defaultMinutes: number;
 };
 
+export const SCHEDULING_POLICY = {
+  ageBasedRules: [{ minimumAge: 65, additionalMinutes: 15 }],
+  maximumAppointmentMinutes: 240,
+} as const;
+
 /**
  * Clinic-wide reserved-slot durations per visit type, used whenever a doctor has not configured
- * their own `VisitTypeDuration` override. These match the standard reserved-slot policy: new
- * consultation 30-35 min, follow-up 15-20 min, telehealth 15-20 min, procedure 30-60 min, routine
- * checkup 20 min, walk-in 15-20 min.
+ * their own `VisitTypeDuration` override. These limits apply to the base duration; policy
+ * adjustments are added afterward and bounded only by the system-wide safety maximum.
  */
 export const DEFAULT_VISIT_DURATIONS: Record<VisitType, VisitDurationBounds> = {
-  NEW: { minMinutes: 30, maxMinutes: 35, defaultMinutes: 30 },
+  NEW: { minMinutes: 15, maxMinutes: 120, defaultMinutes: 30 },
   FOLLOW_UP: { minMinutes: 15, maxMinutes: 20, defaultMinutes: 15 },
   TELEHEALTH: { minMinutes: 15, maxMinutes: 20, defaultMinutes: 15 },
   PROCEDURE: { minMinutes: 30, maxMinutes: 60, defaultMinutes: 45 },
@@ -28,20 +32,47 @@ export const DEFAULT_VISIT_DURATIONS: Record<VisitType, VisitDurationBounds> = {
   WALK_IN: { minMinutes: 15, maxMinutes: 20, defaultMinutes: 15 },
 };
 
-/** Deterministic estimator until the Python ML service is wired. */
+export function patientAgeInYears(dateOfBirth: Date | null | undefined, appointmentDate: Date | string) {
+  if (!dateOfBirth) return null;
+  const appointmentDay =
+    typeof appointmentDate === "string" ? appointmentDate : appointmentDate.toISOString().slice(0, 10);
+  const [year, month, day] = appointmentDay.split("-").map(Number);
+  let age = year - dateOfBirth.getUTCFullYear();
+  const monthDifference = month - (dateOfBirth.getUTCMonth() + 1);
+  if (monthDifference < 0 || (monthDifference === 0 && day < dateOfBirth.getUTCDate())) age -= 1;
+  return age;
+}
+
+/** Deterministic, rules-based duration estimator; no trained model is used. */
 export class DurationEstimator {
   /**
-   * Resolves the reserved-slot duration for a visit: starts from the doctor's configured
-   * duration (or the clinic-wide default for the visit type), applies small acuity adjustments,
-   * then clamps to the configured min/max so the reserved slot policy is always honoured.
+   * Clamps the base duration to the visit-type range, applies the age adjustment, then enforces
+   * the system-wide maximum. Triage priority is deliberately independent of reserved duration.
    */
-  estimate(features: DurationFeatures, bounds: VisitDurationBounds = DEFAULT_VISIT_DURATIONS[features.visitType]) {
-    let minutes = bounds.defaultMinutes;
-    if ((features.patientAgeYears ?? 0) >= 65) minutes += 5;
-    if (features.priority === "URGENT") minutes += 5;
-    if (features.priority === "EMERGENCY") minutes += 10;
-    return Math.min(bounds.maxMinutes, Math.max(bounds.minMinutes, minutes));
+  estimate(features: DurationFeatures, configuredBounds?: VisitDurationBounds) {
+    const defaults = DEFAULT_VISIT_DURATIONS[features.visitType];
+    const bounds =
+      configuredBounds ??
+      (features.visitType === "NEW"
+        ? { ...defaults, defaultMinutes: features.defaultDurationMinutes }
+        : defaults);
+    let minutes = Math.min(bounds.maxMinutes, Math.max(bounds.minMinutes, bounds.defaultMinutes));
+    const age = patientAgeInYears(features.patientDateOfBirth, features.appointmentDate);
+    const ageRule = SCHEDULING_POLICY.ageBasedRules.find((rule) => age !== null && age >= rule.minimumAge);
+    minutes += ageRule?.additionalMinutes ?? 0;
+    return Math.min(SCHEDULING_POLICY.maximumAppointmentMinutes, minutes);
   }
+}
+
+export async function resolveAppointmentDuration(
+  db: PrismaClient | Prisma.TransactionClient,
+  input: DurationFeatures & { doctorId: string },
+  estimator = new DurationEstimator(),
+) {
+  const configuredBounds = await db.visitTypeDuration.findUnique({
+    where: { doctorId_visitType: { doctorId: input.doctorId, visitType: input.visitType } },
+  });
+  return estimator.estimate(input, configuredBounds ?? undefined);
 }
 
 export function priorityScore(priority: AppointmentPriority, startsAt: Date, now: Date) {

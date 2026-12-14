@@ -1,9 +1,13 @@
+import { createHmac } from "node:crypto";
+import { getDay } from "date-fns";
 import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { BookingConflictError, DomainError } from "@/src/server/errors";
 import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
 import { activeStatusWindow, isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
-import { DEFAULT_VISIT_DURATIONS, DurationEstimator, priorityScore } from "@/src/server/services/duration-estimator";
+import { DurationEstimator, patientAgeInYears, priorityScore, resolveAppointmentDuration } from "@/src/server/services/duration-estimator";
+import { fitsAvailabilityRule } from "@/src/server/services/availability-service";
 import { resolveConsultationFee } from "@/src/server/services/fee-service";
+import { expireStaleHolds } from "@/src/server/services/hold-expiration-service";
 import { formatInTimeZone } from "date-fns-tz";
 import { quotePatientRefund } from "@/src/lib/refund-policy";
 
@@ -21,35 +25,92 @@ export type CreateBookingInput = {
   doctorId: string;
   departmentId: string;
   startsAt: Date;
-  estimatedMinutes?: number;
   visitType: VisitType;
   reason?: string;
   symptoms?: string;
   priority?: AppointmentPriority;
   actorUserId?: string;
   waitlistEntryId?: string;
+  requestHash?: string;
 };
+
+type ResolvedCreateBookingInput = CreateBookingInput & { requestHash: string };
 
 const HOLD_TTL_MS = Number(process.env.HOLD_TTL_SECONDS ?? 600) * 1000;
 
-/**
- * Detects a Postgres exclusion-constraint violation (SQLSTATE 23P01), raised by the
- * `appointments_no_active_overlap` constraint when two active appointments would overlap
- * for the same doctor. The Prisma driver-adapter client nests the original Postgres error
- * code at `meta.driverAdapterError.cause.code` rather than the older top-level `meta.code`,
- * so both shapes are checked to stay resilient to Prisma client/engine changes.
- */
+function databaseErrorDetails(error: unknown) {
+  const codes: string[] = [];
+  const messages: string[] = [];
+  const pending: unknown[] = [error];
+  const visited = new Set<object>();
+  while (pending.length) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || visited.has(current)) continue;
+    visited.add(current);
+    const record = current as Record<string, unknown>;
+    if (typeof record.code === "string") codes.push(record.code);
+    if (typeof record.message === "string") messages.push(record.message);
+    if (typeof record.constraint === "string") messages.push(record.constraint);
+    for (const key of ["meta", "driverAdapterError", "cause", "originalError", "database_error"]) {
+      if (record[key] && typeof record[key] === "object") pending.push(record[key]);
+    }
+  }
+  return { codes, message: messages.join(" ").toLowerCase() };
+}
+
+/** Detect only the appointment-overlap constraint, not unrelated Prisma P2004 failures. */
 export function isExclusionConstraintViolation(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const prismaError = error as {
-    code?: string;
-    meta?: { code?: string; driverAdapterError?: { cause?: { code?: string } } };
+  const details = databaseErrorDetails(error);
+  return details.codes.includes("23P01") || details.message.includes("appointments_no_active_overlap");
+}
+
+export function isTransientBookingTransactionConflict(error: unknown): boolean {
+  const { codes } = databaseErrorDetails(error);
+  return codes.some((code) => ["P2034", "40001", "40P01"].includes(code));
+}
+
+function isUniqueConstraintViolation(error: unknown): boolean {
+  return databaseErrorDetails(error).codes.includes("P2002");
+}
+
+export function bookingRequestHash(input: CreateBookingInput, documentIds: string[] = []) {
+  const configuredSecret = process.env.IDEMPOTENCY_HASH_SECRET;
+  if (configuredSecret && configuredSecret.length < 32) {
+    throw new Error("IDEMPOTENCY_HASH_SECRET must contain at least 32 characters");
+  }
+  const secret = configuredSecret ?? process.env.DATABASE_URL;
+  if (!secret) throw new Error("IDEMPOTENCY_HASH_SECRET or DATABASE_URL is required to bind booking requests");
+  const canonicalPayload = {
+    patientId: input.patientId,
+    doctorId: input.doctorId,
+    departmentId: input.departmentId,
+    startsAt: input.startsAt.toISOString(),
+    visitType: input.visitType,
+    reason: input.reason ?? null,
+    symptoms: input.symptoms ?? null,
+    priority: input.priority ?? "ROUTINE",
+    waitlistEntryId: input.waitlistEntryId ?? null,
+    documentIds: [...documentIds].sort(),
   };
-  return (
-    prismaError.code === "P2004" ||
-    prismaError.meta?.code === "23P01" ||
-    prismaError.meta?.driverAdapterError?.cause?.code === "23P01"
-  );
+  return createHmac("sha256", secret).update(JSON.stringify(canonicalPayload)).digest("hex");
+}
+
+async function assertReplayMatches(
+  db: PrismaClient | Prisma.TransactionClient,
+  input: ResolvedCreateBookingInput,
+) {
+  const existing = await db.auditLog.findFirst({
+    where: { requestId: input.requestId, action: "appointment.hold" },
+    select: { after: true },
+  });
+  const after = existing?.after;
+  const storedHash =
+    after && typeof after === "object" && !Array.isArray(after)
+      ? (after as Record<string, Prisma.JsonValue>).requestHash
+      : undefined;
+  if (storedHash !== input.requestHash) {
+    throw new DomainError("Idempotency key was already used with a different booking request", 409, "IDEMPOTENCY_KEY_REUSED");
+  }
 }
 
 export class BookingService {
@@ -61,11 +122,57 @@ export class BookingService {
 
   async create(input: CreateBookingInput) {
     if (input.startsAt <= this.clock()) throw new DomainError("Appointment time must be in the future");
-    try {
-      return await this.db.$transaction(
+    const resolvedInput: ResolvedCreateBookingInput = {
+      ...input,
+      requestHash: input.requestHash ?? bookingRequestHash(input),
+    };
+    await this.expireHolds(input.doctorId);
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.createOnce(resolvedInput);
+      } catch (error: unknown) {
+        if (isExclusionConstraintViolation(error)) {
+          throw new BookingConflictError("Selected time was just taken");
+        }
+        if (isUniqueConstraintViolation(error)) {
+          const replay = await this.db.appointment.findUnique({
+            where: { requestId: resolvedInput.requestId },
+          });
+          if (replay) {
+            if (replay.patientId !== resolvedInput.patientId) {
+              throw new DomainError("Idempotency key was already used by another patient", 409, "IDEMPOTENCY_KEY_REUSED");
+            }
+            await assertReplayMatches(this.db, resolvedInput);
+            return replay;
+          }
+        }
+        if (!isTransientBookingTransactionConflict(error)) throw error;
+        if (attempt === maxAttempts) {
+          throw new BookingConflictError("The booking could not be completed because availability changed. Please select another time.");
+        }
+      }
+    }
+    throw new Error("Unreachable booking retry state");
+  }
+
+  private async createOnce(input: ResolvedCreateBookingInput) {
+    return this.db.$transaction(
         async (tx) => {
-          const replay = await tx.appointment.findUnique({ where: { requestId: input.requestId } });
-          if (replay) return replay;
+          const replay = await tx.appointment.findFirst({
+            where: { requestId: input.requestId, patientId: input.patientId },
+          });
+          if (replay) {
+            await assertReplayMatches(tx, input);
+            return replay;
+          }
+          const existingRequest = await tx.appointment.findUnique({
+            where: { requestId: input.requestId },
+            select: { patientId: true },
+          });
+          if (existingRequest) {
+            throw new DomainError("Idempotency key was already used by another patient", 409, "IDEMPOTENCY_KEY_REUSED");
+          }
 
           await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${input.doctorId}::uuid FOR UPDATE`;
           const doctor = await tx.doctor.findFirst({
@@ -99,26 +206,40 @@ export class BookingService {
           }
 
           const patient = await tx.patient.findUniqueOrThrow({ where: { id: input.patientId } });
-          const age = patient.dateOfBirth
-            ? Math.floor((this.clock().getTime() - patient.dateOfBirth.getTime()) / (365.25 * 24 * 3600_000))
-            : null;
-          const visitDuration = await tx.visitTypeDuration.findUnique({
-            where: { doctorId_visitType: { doctorId: input.doctorId, visitType: input.visitType } },
-          });
-          const bounds = visitDuration ?? DEFAULT_VISIT_DURATIONS[input.visitType];
-          const estimatedMinutes =
-            input.estimatedMinutes ??
-            this.estimator.estimate(
-              {
-                visitType: input.visitType,
-                priority: input.priority ?? "ROUTINE",
-                defaultDurationMinutes: doctor.defaultDurationMinutes,
-                patientAgeYears: age,
-              },
-              bounds,
-            );
+          const localDate = formatInTimeZone(input.startsAt, doctor.consultationTimezone, "yyyy-MM-dd");
+          const age = patientAgeInYears(patient.dateOfBirth, localDate);
+          const priority = input.priority ?? "ROUTINE";
+          const estimatedMinutes = await resolveAppointmentDuration(
+            tx,
+            {
+              doctorId: input.doctorId,
+              visitType: input.visitType,
+              defaultDurationMinutes: doctor.defaultDurationMinutes,
+              patientDateOfBirth: patient.dateOfBirth,
+              appointmentDate: localDate,
+            },
+            this.estimator,
+          );
           if (estimatedMinutes < 5 || estimatedMinutes > 240) throw new DomainError("Invalid duration");
           const endsAt = new Date(input.startsAt.getTime() + estimatedMinutes * 60_000);
+          const clinicDate = new Date(`${localDate}T00:00:00.000Z`);
+          const availabilityRules = await tx.availabilityRule.findMany({
+            where: {
+              doctorId: input.doctorId,
+              active: true,
+              dayOfWeek: getDay(clinicDate),
+              effectiveFrom: { lte: clinicDate },
+              OR: [{ effectiveTo: null }, { effectiveTo: { gte: clinicDate } }],
+            },
+            select: { startLocalTime: true, endLocalTime: true, slotIntervalMinutes: true },
+          });
+          if (
+            !availabilityRules.some((rule) =>
+              fitsAvailabilityRule(input.startsAt, endsAt, localDate, doctor.consultationTimezone, rule),
+            )
+          ) {
+            throw new DomainError("This appointment time is outside the doctor's available hours.", 409, "SLOT_NOT_AVAILABLE");
+          }
 
           const reservedOffer = await tx.waitlistEntry.findFirst({
             where: {
@@ -199,7 +320,7 @@ export class BookingService {
               holdExpiresAt,
               etaStartsAt: input.startsAt,
               visitType: input.visitType,
-              priority: input.priority ?? "ROUTINE",
+              priority,
               reason: input.reason,
               intakeAnswers: input.symptoms ? { symptoms: input.symptoms } : undefined,
               consultationFeeMinor: fee.amountMinor,
@@ -212,7 +333,6 @@ export class BookingService {
                   modelVersion: "heuristic-v1",
                   featureSchemaVersion: "features-v1",
                   predictedMinutes: estimatedMinutes,
-                  confidence: "0.7000",
                   features: { visitType: input.visitType, age, doctorId: doctor.id },
                 },
               },
@@ -231,53 +351,52 @@ export class BookingService {
               entityId: appointment.id,
               actorUserId: input.actorUserId,
               requestId: input.requestId,
-              after: { status: appointment.status, startsAt: appointment.startsAt.toISOString() },
+              after: {
+                status: appointment.status,
+                startsAt: appointment.startsAt.toISOString(),
+                requestHash: input.requestHash,
+              },
             },
           });
           return appointment;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
-    } catch (error: unknown) {
-      if (isExclusionConstraintViolation(error)) {
-        throw new BookingConflictError("Selected time was just taken");
-      }
-      throw error;
-    }
   }
 
-  async expireHolds() {
+  async setPriority(appointmentId: string, priority: AppointmentPriority, actorUserId: string) {
     const now = this.clock();
-    const held = await this.db.appointment.findMany({
-      // Checkout must not turn a time-limited reservation into an indefinite slot lock.
-      // `holdExpiresAt` is deliberately retained while the appointment is awaiting payment.
-      where: { status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
-      select: { id: true, status: true, doctorId: true, startsAt: true, doctor: { select: { consultationTimezone: true } } },
-    });
-    const released: typeof held = [];
-    for (const row of held) {
-      const expired = await this.db.$transaction(async (tx) => {
-        const updated = await tx.appointment.updateMany({
-          where: { id: row.id, status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
-          data: { status: AppointmentStatus.EXPIRED, version: { increment: 1 } },
-        });
-        if (updated.count !== 1) return false;
-        await tx.appointmentStatusHistory.create({
-          data: { appointmentId: row.id, fromStatus: row.status, toStatus: "EXPIRED", actorType: "SYSTEM", reason: "Payment hold timeout" },
-        });
-        return true;
+    return this.db.$transaction(async (tx) => {
+      const appointment = await tx.appointment.findUnique({ where: { id: appointmentId } });
+      if (!appointment) throw new DomainError("Appointment not found", 404, "APPOINTMENT_NOT_FOUND");
+      if (!["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"].includes(appointment.status)) {
+        throw new DomainError("Priority can only be changed for active clinical appointments.", 409, "INVALID_APPOINTMENT_STATUS");
+      }
+
+      const updated = await tx.appointment.update({
+        where: { id: appointmentId },
+        data: { priority, version: { increment: 1 } },
       });
-      if (expired) released.push(row);
-    }
-    const { WaitlistService } = await import("@/src/server/services/waitlist-service");
-    const waitlist = new WaitlistService(this.db, this.clock);
-    for (const row of released) {
-      const preferredDate = new Date(
-        `${formatInTimeZone(row.startsAt, row.doctor.consultationTimezone, "yyyy-MM-dd")}T00:00:00.000Z`,
-      );
-      await waitlist.notifyNext(row.doctorId, preferredDate);
-    }
-    return released.length;
+      await tx.queueEntry.updateMany({
+        where: { appointmentId },
+        data: { priorityScore: priorityScore(priority, appointment.startsAt, now) },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: "appointment.priority_changed",
+          entityType: "appointment",
+          entityId: appointmentId,
+          actorUserId,
+          before: { priority: appointment.priority },
+          after: { priority },
+        },
+      });
+      return updated;
+    });
+  }
+
+  async expireHolds(doctorId?: string) {
+    return expireStaleHolds(this.db, this.clock(), doctorId);
   }
 
   async markPendingPayment(appointmentId: string, paymentId: string, holdExpiresAt?: Date) {
@@ -285,7 +404,7 @@ export class BookingService {
       const appointment = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
       if (appointment.status === "PENDING_PAYMENT") return appointment;
       if (appointment.status !== "HELD") throw new DomainError("Appointment is not in a payable hold");
-      if (appointment.holdExpiresAt && appointment.holdExpiresAt < this.clock()) {
+      if (appointment.holdExpiresAt && appointment.holdExpiresAt <= this.clock()) {
         throw new DomainError("Hold expired", 409, "HOLD_EXPIRED");
       }
       const updated = await tx.appointment.update({
@@ -310,7 +429,7 @@ export class BookingService {
   }
 
   async confirmPaidAppointment(paymentId: string, actorUserId?: string) {
-    return this.db.$transaction(async (tx) => {
+    const result = await this.db.$transaction(async (tx) => {
       const initial = await tx.payment.findUniqueOrThrow({
         where: { id: paymentId },
         select: { appointmentId: true },
@@ -318,9 +437,9 @@ export class BookingService {
       await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${initial.appointmentId}::uuid FOR UPDATE`;
       const existing = await tx.payment.findUniqueOrThrow({
         where: { id: paymentId },
-        include: { appointment: { include: { patient: true } } },
+        include: { appointment: { include: { patient: true, doctor: { select: { consultationTimezone: true } } } } },
       });
-      if (existing.status === "PAID") return existing.appointment;
+      if (existing.status === "PAID") return { appointment: existing.appointment, expiredHold: false };
       if (existing.status !== "PENDING" && existing.status !== "AUTHORIZED") {
         // A checkout can settle immediately after its local hold expires. Preserve the financial
         // fact as PAID, but never resurrect an expired/cancelled clinical appointment.
@@ -329,7 +448,7 @@ export class BookingService {
       const payment = await tx.payment.update({
         where: { id: paymentId },
         data: { status: "PAID", paidAt: this.clock() },
-        include: { appointment: { include: { patient: true } } },
+        include: { appointment: { include: { patient: true, doctor: { select: { consultationTimezone: true } } } } },
       });
       if (payment.provider === "CASH" && actorUserId) {
         await tx.auditLog.create({
@@ -350,31 +469,63 @@ export class BookingService {
           },
         });
       }
-      const canConfirm = payment.appointment.status === "PENDING_PAYMENT" || payment.appointment.status === "HELD";
-      const appointment = canConfirm
-        ? await tx.appointment.update({
-            where: { id: payment.appointmentId },
-            data: { status: AppointmentStatus.CONFIRMED, holdExpiresAt: null, version: { increment: 1 } },
-          })
-        : payment.appointment;
-      if (canConfirm) {
+      const hasActiveHold = payment.appointment.status === "PENDING_PAYMENT" || payment.appointment.status === "HELD";
+      const expiredHold = hasActiveHold && (!payment.appointment.holdExpiresAt || payment.appointment.holdExpiresAt <= this.clock());
+      const canConfirm = hasActiveHold && !expiredHold;
+      if (expiredHold) {
+        await tx.appointment.update({
+          where: { id: payment.appointmentId },
+          data: { status: AppointmentStatus.EXPIRED, version: { increment: 1 } },
+        });
         await tx.appointmentStatusHistory.create({
           data: {
-            appointmentId: appointment.id,
+            appointmentId: payment.appointment.id,
             fromStatus: payment.appointment.status,
+            toStatus: "EXPIRED",
+            actorType: "SYSTEM",
+            reason: "Payment settled after reservation expiry",
+          },
+        });
+      }
+      if (canConfirm) {
+        let fromStatus = payment.appointment.status;
+        if (fromStatus === "HELD") {
+          await tx.appointment.update({
+            where: { id: payment.appointmentId },
+            data: { status: AppointmentStatus.PENDING_PAYMENT, version: { increment: 1 } },
+          });
+          await tx.appointmentStatusHistory.create({
+            data: {
+              appointmentId: payment.appointmentId,
+              fromStatus: "HELD",
+              toStatus: "PENDING_PAYMENT",
+              actorType: "SYSTEM",
+              reason: "Payment settled before checkout state update",
+            },
+          });
+          fromStatus = "PENDING_PAYMENT";
+        }
+        await tx.appointment.update({
+          where: { id: payment.appointmentId },
+          data: { status: AppointmentStatus.CONFIRMED, holdExpiresAt: null, version: { increment: 1 } },
+        });
+        await tx.appointmentStatusHistory.create({
+          data: {
+            appointmentId: payment.appointmentId,
+            fromStatus,
             toStatus: "CONFIRMED",
             actorUserId,
             actorType: actorUserId ? "USER" : "SYSTEM",
           },
         });
-        const queueDate = new Date(appointment.startsAt.toISOString().slice(0, 10));
+        const queueDate = new Date(payment.appointment.startsAt.toISOString().slice(0, 10));
         await tx.queueEntry.upsert({
-          where: { appointmentId: appointment.id },
-          update: { priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()) },
+          where: { appointmentId: payment.appointment.id },
+          update: { priorityScore: priorityScore(payment.appointment.priority, payment.appointment.startsAt, this.clock()) },
           create: {
-            appointmentId: appointment.id,
+            appointmentId: payment.appointment.id,
             queueDate,
-            priorityScore: priorityScore(appointment.priority, appointment.startsAt, this.clock()),
+            priorityScore: priorityScore(payment.appointment.priority, payment.appointment.startsAt, this.clock()),
           },
         });
       } else {
@@ -383,14 +534,18 @@ export class BookingService {
             action: "payment.settled_after_appointment_closed",
             entityType: "payment",
             entityId: payment.id,
-            after: { appointmentId: appointment.id, appointmentStatus: appointment.status, paymentStatus: "PAID" },
+            after: { appointmentId: payment.appointment.id, appointmentStatus: expiredHold ? "EXPIRED" : payment.appointment.status, paymentStatus: "PAID" },
           },
         });
       }
-      if (payment.appointment.patient.userId) {
+      const appointment = await tx.appointment.findUniqueOrThrow({
+        where: { id: payment.appointmentId },
+        include: { patient: true, doctor: { select: { consultationTimezone: true } } },
+      });
+      if (appointment.patient.userId) {
         await tx.notification.create({
           data: {
-            userId: payment.appointment.patient.userId,
+            userId: appointment.patient.userId,
             channel: "IN_APP",
             templateKey: canConfirm ? "appointment-confirmed" : "payment-received-appointment-not-confirmed",
             payload: { appointmentId: appointment.id, startsAt: appointment.startsAt.toISOString(), appointmentStatus: appointment.status },
@@ -398,8 +553,22 @@ export class BookingService {
           },
         });
       }
-      return appointment;
+      return {
+        appointment,
+        expiredHold,
+      };
     });
+    if (result.expiredHold) {
+      const localDate = formatInTimeZone(result.appointment.startsAt, result.appointment.doctor.consultationTimezone, "yyyy-MM-dd");
+      const { WaitlistService } = await import("@/src/server/services/waitlist-service");
+      await new WaitlistService(this.db, this.clock).notifyNext(
+        result.appointment.doctorId,
+        new Date(`${localDate}T00:00:00.000Z`),
+      ).catch((error) => {
+        console.error("waitlist.notifyNext.failed_after_late_payment", error instanceof Error ? error.name : "unknown error");
+      });
+    }
+    return result.appointment;
   }
 
   async cancel(appointmentId: string, actorUserId?: string, reason = "Cancelled by patient", options: { applyPatientRefundPolicy?: boolean } = {}) {

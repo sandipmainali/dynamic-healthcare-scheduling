@@ -221,12 +221,21 @@ export class MedicalDocumentService {
     await createAdminSupabase().storage.from(MEDICAL_DOCUMENT_BUCKET).remove([document.storagePath]);
   }
 
-  /** Throws unless the ids are the patient's own available, unattached files within per-appointment limits. */
-  async assertAttachable(patientId: string, documentIds: string[]) {
+  /** Throws unless the ids are the patient's own available files, unattached or already on this replayed appointment. */
+  async assertAttachable(patientId: string, documentIds: string[], existingAppointmentId?: string) {
     if (documentIds.length === 0) return;
     const unique = [...new Set(documentIds)];
     const documents = await this.db.medicalDocument.findMany({
-      where: { id: { in: unique }, patientId, deletedAt: null, appointmentId: null, scanStatus: { in: ["APPROVED", "NOT_SCANNED"] } },
+      where: {
+        id: { in: unique },
+        patientId,
+        deletedAt: null,
+        scanStatus: { in: ["APPROVED", "NOT_SCANNED"] },
+        OR: [
+          { appointmentId: null },
+          ...(existingAppointmentId ? [{ appointmentId: existingAppointmentId }] : []),
+        ],
+      },
       select: { id: true, kind: true },
     });
     if (documents.length !== unique.length) throw new DomainError("One or more documents are not available. Remove and upload them again.", 409, "DOCUMENT_UNAVAILABLE");

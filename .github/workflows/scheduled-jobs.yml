@@ -4,13 +4,20 @@ name: Scheduled jobs
 # and may be delayed. Move to vercel.json crons on Pro for per-minute reliability.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "3-59/5 * * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
 
 jobs:
   run-jobs:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Call job endpoints
         env:
@@ -31,7 +38,8 @@ jobs:
           for job in expire-holds expire-waitlist send-reminders process-outbox; do
             code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST \
               -H "Authorization: Bearer $CRON_SECRET" \
-              --max-time 60 "$APP_URL/api/v1/jobs/$job") || code=000
+              --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 2 \
+              "$APP_URL/api/v1/jobs/$job") || code=000
             echo "$job -> $code"
             [ "$code" = "200" ] || failed=1
           done

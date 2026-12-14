@@ -4,7 +4,8 @@ import type { Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/cli
 import { AvailabilityNotFoundError } from "@/src/server/errors";
 import { dateToWallTime } from "@/src/server/lib/wall-time";
 import { activeStatusWindow, isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
-import { DEFAULT_VISIT_DURATIONS, DurationEstimator } from "@/src/server/services/duration-estimator";
+import { DurationEstimator, resolveAppointmentDuration } from "@/src/server/services/duration-estimator";
+import { expireStaleHolds } from "@/src/server/services/hold-expiration-service";
 
 export type AvailableSlot = {
   startsAt: Date;
@@ -12,6 +13,55 @@ export type AvailableSlot = {
   estimatedMinutes: number;
   doctorId: string;
 };
+
+export function blocksAvailability(
+  appointment: { status: string; holdExpiresAt: Date | null },
+  now: Date,
+) {
+  if (["CANCELLED", "NO_SHOW", "RESCHEDULED", "EXPIRED"].includes(appointment.status)) return false;
+  if (
+    ["HELD", "PENDING_PAYMENT"].includes(appointment.status) &&
+    appointment.holdExpiresAt !== null &&
+    appointment.holdExpiresAt <= now
+  ) {
+    return false;
+  }
+  return true;
+}
+
+type AvailabilityRuleWindow = {
+  startLocalTime: Date;
+  endLocalTime: Date;
+  slotIntervalMinutes: number;
+};
+
+export function fitsAvailabilityRule(
+  startsAt: Date,
+  endsAt: Date,
+  localDate: string,
+  timeZone: string,
+  rule: AvailabilityRuleWindow,
+) {
+  const localStart = formatInTimeZone(startsAt, timeZone, "yyyy-MM-dd HH:mm:ss.SSS");
+  if (!localStart.startsWith(`${localDate} `) || !localStart.endsWith("00.000")) return false;
+
+  const startTime = localStart.slice(11, 16);
+  const startMinutes = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3, 5));
+  const ruleStart = dateToWallTime(rule.startLocalTime);
+  const ruleEnd = dateToWallTime(rule.endLocalTime);
+  const ruleStartMinutes = Number(ruleStart.slice(0, 2)) * 60 + Number(ruleStart.slice(3, 5));
+  const ruleEndMinutes = Number(ruleEnd.slice(0, 2)) * 60 + Number(ruleEnd.slice(3, 5));
+  if (
+    startMinutes < ruleStartMinutes ||
+    startMinutes >= ruleEndMinutes ||
+    (startMinutes - ruleStartMinutes) % rule.slotIntervalMinutes !== 0
+  ) {
+    return false;
+  }
+
+  const ruleEndAt = fromZonedTime(`${localDate}T${ruleEnd}:00`, timeZone);
+  return endsAt <= ruleEndAt;
+}
 
 export class AvailabilityService {
   constructor(
@@ -28,7 +78,7 @@ export class AvailabilityService {
     doctorId: string,
     localDate: string,
     visitType: VisitType = "NEW",
-    options: { ignoreOfferForEntryId?: string } = {},
+    options: { ignoreOfferForEntryId?: string; patientDateOfBirth?: Date | null; skipHoldExpirySweep?: boolean } = {},
   ): Promise<AvailableSlot[]> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(localDate)) throw new Error("date must be YYYY-MM-DD");
     const date = new Date(`${localDate}T00:00:00.000Z`);
@@ -37,6 +87,7 @@ export class AvailabilityService {
       include: { user: true },
     });
     if (!doctor) throw new AvailabilityNotFoundError("Doctor was not found");
+    if (!options.skipHoldExpirySweep) await this.releaseExpiredHolds(doctorId);
     if (isOpenEndedlyOffline(doctor, this.clock())) return [];
 
     const rules = await this.db.availabilityRule.findMany({
@@ -63,7 +114,7 @@ export class AvailabilityService {
           endsAt: { gt: rangeStart },
           status: { notIn: ["CANCELLED", "NO_SHOW", "RESCHEDULED", "EXPIRED"] },
         },
-        select: { startsAt: true, endsAt: true },
+        select: { startsAt: true, endsAt: true, status: true, holdExpiresAt: true },
       }),
       this.db.scheduleBlock.findMany({
         where: { doctorId, startsAt: { lt: rangeEnd }, endsAt: { gt: rangeStart } },
@@ -85,17 +136,22 @@ export class AvailabilityService {
       offer.offeredStartsAt && offer.offeredEndsAt ? [{ startsAt: offer.offeredStartsAt, endsAt: offer.offeredEndsAt }] : [],
     );
     const statusWindow = activeStatusWindow(doctor, now);
-    const unavailable = [...appointments, ...blocks, ...reserved, ...(statusWindow ? [statusWindow] : [])];
-    const visitDuration = await this.db.visitTypeDuration.findUnique({
-      where: { doctorId_visitType: { doctorId, visitType } },
-    });
-    const estimatedMinutes = this.estimator.estimate(
+    const unavailable = [
+      ...appointments.filter((appointment) => blocksAvailability(appointment, now)),
+      ...blocks,
+      ...reserved,
+      ...(statusWindow ? [statusWindow] : []),
+    ];
+    const estimatedMinutes = await resolveAppointmentDuration(
+      this.db,
       {
+        doctorId,
         visitType,
-        priority: "ROUTINE",
         defaultDurationMinutes: doctor.defaultDurationMinutes,
+        patientDateOfBirth: options.patientDateOfBirth,
+        appointmentDate: localDate,
       },
-      visitDuration ?? DEFAULT_VISIT_DURATIONS[visitType],
+      this.estimator,
     );
     const slots: AvailableSlot[] = [];
     for (const rule of rules) {
@@ -126,15 +182,29 @@ export class AvailabilityService {
    * doctor's own schedule preview and the patient booking calendar so only real openings are
    * clickable, instead of patients guessing a date and hitting an empty list.
    */
-  async listAvailableDates(doctorId: string, fromDate: string, days = 14, visitType: VisitType = "NEW") {
+  async listAvailableDates(
+    doctorId: string,
+    fromDate: string,
+    days = 14,
+    visitType: VisitType = "NEW",
+    options: { patientDateOfBirth?: Date | null } = {},
+  ) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) throw new Error("fromDate must be YYYY-MM-DD");
+    await this.releaseExpiredHolds(doctorId);
     const start = new Date(`${fromDate}T00:00:00.000Z`);
     return Promise.all(
       Array.from({ length: days }, async (_, offset) => {
         const localDate = new Date(start.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
-        const slots = await this.listSlots(doctorId, localDate, visitType);
+        const slots = await this.listSlots(doctorId, localDate, visitType, { ...options, skipHoldExpirySweep: true });
         return { date: localDate, available: slots.length > 0, slotCount: slots.length };
       }),
     );
+  }
+
+  private async releaseExpiredHolds(doctorId: string) {
+    const rootDb = this.db as PrismaClient;
+    if (typeof rootDb.$transaction === "function") {
+      await expireStaleHolds(rootDb, this.clock(), doctorId);
+    }
   }
 }

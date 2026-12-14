@@ -34,7 +34,7 @@ export default async function AppointmentDetailPage({
   });
   if (!appointment) notFound();
   const isOwner = ctx.user.patient?.id === appointment.patientId;
-  const isAssignedDoctor = ctx.user.doctor?.id === appointment.doctorId;
+  const isAssignedDoctor = ctx.roleCodes.includes("DOCTOR") && ctx.user.doctor?.id === appointment.doctorId;
   const isStaff = ctx.roleCodes.some((code) => ["ADMIN", "SUPERADMIN", "RECEPTIONIST"].includes(code));
   if (!isOwner && !isAssignedDoctor && !isStaff) notFound();
   const documents = isOwner || isAssignedDoctor ? await new MedicalDocumentService(prisma).listForAppointment(appointment.id) : [];
@@ -126,7 +126,7 @@ export default async function AppointmentDetailPage({
           startsAt={appointment.startsAt.toISOString()}
         />
       ) : null}
-      {appointment.reason || symptoms ? (
+      {(isOwner || isAssignedDoctor) && (appointment.reason || symptoms) ? (
         <div className="rounded-2xl border border-(--line) bg-white p-6">
           <h2 className="font-semibold">Reason for visit</h2>
           {appointment.reason ? <p className="mt-2 text-sm text-slate-700">{appointment.reason}</p> : null}
@@ -149,7 +149,7 @@ export default async function AppointmentDetailPage({
           <VisitNote note={sharedNote} headingLevel="h3" />
         </section>
       ) : null}
-      {isAssignedDoctor || isStaff ? (
+      {isAssignedDoctor ? (
         <PatientProfileCard
           patient={{
             medicalRecordNo: appointment.patient.medicalRecordNo,

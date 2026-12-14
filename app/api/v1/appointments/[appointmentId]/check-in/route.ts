@@ -17,6 +17,10 @@ export async function POST(_request: Request, context: { params: Promise<{ appoi
         include: { payments: { where: { status: "PAID" } } },
       });
       if (!appointment) throw new DomainError("Appointment not found", 404);
+      const canManageAllAppointments = staff.roleCodes.some((code) => ["RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(code));
+      if (!canManageAllAppointments && appointment.doctorId !== staff.user.doctor?.id) {
+        throw new DomainError("Appointment not found", 404);
+      }
       if (appointment.status === "CHECKED_IN") return appointment;
       if (appointment.status !== "CONFIRMED") throw new DomainError("Only confirmed appointments can check in");
       const paidMinor = appointment.payments.reduce((sum, payment) => sum + payment.amountMinor, 0);

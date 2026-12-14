@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/src/lib/api";
 import { StatusBadge } from "@/src/components/status-badge";
+import { AppointmentPrioritySelect } from "@/src/components/appointment-priority-select";
 
 type Department = { id: string; name: string };
 
@@ -29,7 +30,7 @@ const TRANSFERABLE_STATUSES = new Set(["CONFIRMED", "PENDING_PAYMENT", "HELD", "
 const priorityTone: Record<string, string> = {
   EMERGENCY: "bg-rose-100 text-rose-800",
   URGENT: "bg-amber-100 text-amber-900",
-  ROUTINE: "",
+  ROUTINE: "bg-slate-100 text-slate-700",
 };
 
 function initials(name: string) {
@@ -63,6 +64,7 @@ export function DoctorQueue({
   const [transferTargetId, setTransferTargetId] = useState<string | null>(null);
   const [transferForm, setTransferForm] = useState({ departmentId: "", reason: "" });
   const [transferMessage, setTransferMessage] = useState<string | null>(null);
+  const [priorityBusyId, setPriorityBusyId] = useState<string | null>(null);
 
   async function consult(appointmentId: string, action: "START" | "COMPLETE") {
     setError(null);
@@ -84,6 +86,22 @@ export function DoctorQueue({
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Check-in failed");
+    }
+  }
+
+  async function updatePriority(appointment: QueueAppointment, priority: string) {
+    setPriorityBusyId(appointment.id);
+    setError(null);
+    try {
+      await api(`/api/v1/appointments/${appointment.id}/priority`, {
+        method: "PATCH",
+        body: JSON.stringify({ priority }),
+      });
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Priority could not be updated");
+    } finally {
+      setPriorityBusyId(null);
     }
   }
 
@@ -137,9 +155,7 @@ export function DoctorQueue({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={row.status} />
-                {row.priority !== "ROUTINE" ? (
-                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${priorityTone[row.priority]}`}>{row.priority}</span>
-                ) : null}
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${priorityTone[row.priority] ?? priorityTone.ROUTINE}`}>{row.priority}</span>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -154,6 +170,15 @@ export function DoctorQueue({
                 <button type="button" onClick={() => void checkIn(row.id)} className="rounded-lg bg-teal-800 px-3 py-1.5 text-sm text-white">
                   Check in
                 </button>
+              ) : null}
+              {["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"].includes(row.status) ? (
+                <AppointmentPrioritySelect
+                  appointmentId={row.id}
+                  patientName={row.patientName}
+                  value={row.priority}
+                  disabled={priorityBusyId === row.id}
+                  onChange={(priority) => void updatePriority(row, priority)}
+                />
               ) : null}
               {mode === "upcoming" ? null : row.status === "IN_CONSULTATION" || activeConsultationId === row.id ? (
                 <button type="button" onClick={() => void consult(row.id, "COMPLETE")} className="rounded-lg bg-teal-800 px-3 py-1.5 text-sm text-white">

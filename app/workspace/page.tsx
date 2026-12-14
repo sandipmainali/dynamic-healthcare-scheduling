@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUserContext } from "@/src/server/auth/require-user";
-import { requireStaffMfa } from "@/src/server/auth/mfa";
 import { AccountStatusCard } from "@/src/components/account-status-card";
 
 export default async function WorkspacePage() {
@@ -11,9 +10,6 @@ export default async function WorkspacePage() {
   }
   const roles = new Set(ctx.roleCodes);
   if (roles.has("SUPERADMIN")) redirect("/admin");
-  if ([...roles].some((role) => ["DOCTOR", "RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(role))) {
-    await requireStaffMfa();
-  }
   const links = [
     roles.has("SUPERADMIN") || roles.has("ADMIN")
       ? { href: "/admin/invitations", label: "Staff invitations", description: "Invite and manage clinic staff." }

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/src/server/db";
 import { requireUserContext } from "@/src/server/auth/require-user";
-import { requireStaffMfa } from "@/src/server/auth/mfa";
 import { jsonError, jsonOk } from "@/src/server/http";
 import { DomainError } from "@/src/server/errors";
 
@@ -31,7 +30,6 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const ctx = await requireUserContext({ allowInvited: true });
-    await requireStaffMfa();
     const parsed = profileSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Invalid profile", issues: parsed.error.flatten() }, { status: 400 });
     const isDoctor = ctx.roleCodes.includes("DOCTOR");

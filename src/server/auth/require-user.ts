@@ -2,16 +2,21 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { prisma } from "@/src/server/db";
 import { ApiAuthError } from "@/src/server/errors";
-import type { User } from "@/src/generated/prisma/client";
+import type { Patient, User } from "@/src/generated/prisma/client";
 import { requireStaffMfa } from "./mfa";
 
 export type AppUserContext = {
   authUserId: string;
-  user: User & { roles: { role: { code: string } }[]; patient: { id: string } | null; doctor: { id: string } | null };
+  user: User & { roles: { role: { code: string } }[]; patient: Patient | null; doctor: { id: string } | null };
   roleCodes: string[];
 };
 
-async function loadSessionUser(options: { allowInvited?: boolean } = {}): Promise<AppUserContext> {
+const STAFF_ROLES = ["DOCTOR", "RECEPTIONIST", "ADMIN", "SUPERADMIN"];
+
+async function loadSessionUser(
+  options: { allowInvited?: boolean } = {},
+  enforceStaffMfa = false,
+): Promise<AppUserContext> {
   const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -39,27 +44,35 @@ async function loadSessionUser(options: { allowInvited?: boolean } = {}): Promis
     throw new ApiAuthError("Account is not active", 403);
   }
 
-  return {
+  const context = {
     authUserId: user.id,
     user: appUser,
     roleCodes: appUser.roles.map((item) => item.role.code),
   };
+  if (
+    enforceStaffMfa &&
+    context.user.status === "ACTIVE" &&
+    context.roleCodes.some((code) => STAFF_ROLES.includes(code))
+  ) {
+    await requireStaffMfa();
+  }
+  return context;
 }
 
 export async function requireUserContext(options?: { allowInvited?: boolean }) {
-  return loadSessionUser(options);
+  return loadSessionUser(options, true);
 }
 
 export async function tryUserContext() {
   try {
-    return await loadSessionUser();
+    return await loadSessionUser({}, false);
   } catch {
     return null;
   }
 }
 
 export async function requirePatientContext() {
-  const ctx = await loadSessionUser();
+  const ctx = await loadSessionUser({}, true);
   const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -75,25 +88,21 @@ export async function requirePatientContext() {
   if (!ctx.user.patient || !ctx.roleCodes.includes("PATIENT")) {
     throw new ApiAuthError("A patient account is required", 403);
   }
-  return { ...ctx, patientId: ctx.user.patient.id };
+  return { ...ctx, user: { ...ctx.user, patient: ctx.user.patient }, patientId: ctx.user.patient.id };
 }
 
 export async function requireDoctorContext(options?: { allowInvited?: boolean }) {
-  const ctx = await loadSessionUser(options);
+  const ctx = await loadSessionUser(options, true);
   if (!ctx.user.doctor || !ctx.roleCodes.includes("DOCTOR")) {
     throw new ApiAuthError("A doctor account is required", 403);
   }
-  if (ctx.user.status === "ACTIVE") await requireStaffMfa();
   return { ...ctx, doctorId: ctx.user.doctor.id };
 }
 
 export async function requireRole(codes: string[]) {
-  const ctx = await loadSessionUser();
+  const ctx = await loadSessionUser({}, true);
   if (!ctx.roleCodes.some((code) => codes.includes(code))) {
     throw new ApiAuthError("Insufficient permissions", 403);
-  }
-  if (ctx.roleCodes.some((code) => ["DOCTOR", "RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(code))) {
-    await requireStaffMfa();
   }
   return ctx;
 }

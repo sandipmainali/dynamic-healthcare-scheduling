@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, formatMoney, formatWhen } from "@/src/lib/api";
 import { StatusBadge } from "@/src/components/status-badge";
+import { AppointmentPrioritySelect } from "@/src/components/appointment-priority-select";
 
 type ReceptionAppointment = {
   id: string;
@@ -10,6 +11,7 @@ type ReceptionAppointment = {
   startsAt: string;
   reference: string;
   patientName: string;
+  priority: string;
   medicalRecordNo: string;
   doctorName: string;
   departmentName: string;
@@ -132,6 +134,24 @@ export function ReceptionDashboard() {
     }
   }
 
+  async function updatePriority(appointment: ReceptionAppointment, priority: string) {
+    setBusyId(appointment.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await api(`/api/v1/appointments/${appointment.id}/priority`, {
+        method: "PATCH",
+        body: JSON.stringify({ priority }),
+      });
+      setNotice(`${priority.charAt(0)}${priority.slice(1).toLowerCase()} priority assigned to ${appointment.patientName}.`);
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Priority could not be updated.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -247,6 +267,9 @@ export function ReceptionDashboard() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <StatusBadge status={appointment.status} />
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${appointment.priority === "EMERGENCY" ? "bg-rose-100 text-rose-900" : appointment.priority === "URGENT" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-800"}`}>
+                      {appointment.priority.charAt(0)}{appointment.priority.slice(1).toLowerCase()}
+                    </span>
                     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       appointment.paymentStatus === "PAID" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"
                     }`}>
@@ -259,6 +282,15 @@ export function ReceptionDashboard() {
                     {appointment.paymentStatus === "PAID" ? "Paid" : "Due"}: {formatMoney(appointment.consultationFeeMinor, appointment.feeCurrency)}
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    {["CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"].includes(appointment.status) ? (
+                      <AppointmentPrioritySelect
+                        appointmentId={appointment.id}
+                        patientName={appointment.patientName}
+                        value={appointment.priority}
+                        disabled={busyId === appointment.id}
+                        onChange={(priority) => void updatePriority(appointment, priority)}
+                      />
+                    ) : null}
                     {isCashDue ? (
                       <button
                         type="button"

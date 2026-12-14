@@ -6,7 +6,7 @@ import { PaymentService } from "@/src/server/services/payment-service";
 
 export const runtime = "nodejs";
 
-/** Call from a cron job every minute to close stale Checkout Sessions and release expired holds. */
+/** Call from the scheduled job to close stale Checkout Sessions and release expired holds. */
 export async function POST(request: Request) {
   try {
     requireCronSecret(request);

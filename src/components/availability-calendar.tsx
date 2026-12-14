@@ -2,36 +2,34 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/src/lib/api";
+import {
+  addDateOnlyDays,
+  formatDateOnly,
+  formatKathmanduTime,
+  kathmanduDateString,
+  kathmanduHour,
+} from "@/src/lib/clinic-time";
 
 type CalendarDate = { date: string; available: boolean; slotCount: number };
 type Slot = { startsAt: string; endsAt: string; estimatedMinutes: number };
 
 const QUICK_DAYS = 3;
 
-function localDateString(date: Date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
-
-function addDays(iso: string, count: number) {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setDate(date.getDate() + count);
-  return localDateString(date);
-}
-
 function parts(iso: string, today: string) {
-  const date = new Date(`${iso}T00:00:00`);
-  const offset = Math.round((date.getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000);
+  const offset = Math.round(
+    (new Date(`${iso}T00:00:00.000Z`).getTime() - new Date(`${today}T00:00:00.000Z`).getTime()) / 86_400_000,
+  );
   return {
-    relative: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : date.toLocaleDateString(undefined, { weekday: "short" }),
-    weekday: date.toLocaleDateString(undefined, { weekday: "long" }),
-    day: date.getDate(),
-    month: date.toLocaleDateString(undefined, { month: "short" }),
-    long: date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
+    relative: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : formatDateOnly(iso, { weekday: "short" }),
+    weekday: formatDateOnly(iso, { weekday: "long" }),
+    day: Number(iso.slice(8, 10)),
+    month: formatDateOnly(iso, { month: "short" }),
+    long: formatDateOnly(iso, { weekday: "long", month: "long", day: "numeric" }),
   };
 }
 
 function period(slot: Slot) {
-  const hour = new Date(slot.startsAt).getHours();
+  const hour = kathmanduHour(new Date(slot.startsAt));
   return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
 }
 
@@ -57,7 +55,7 @@ export function AvailabilityCalendar({
   onAvailabilityChecked?: (hasAnyAvailableDate: boolean) => void;
   onDatesLoaded?: (dates: CalendarDate[]) => void;
 }) {
-  const today = useMemo(() => localDateString(new Date()), []);
+  const today = useMemo(() => kathmanduDateString(new Date()), []);
   const [dates, setDates] = useState<CalendarDate[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
@@ -124,7 +122,7 @@ export function AvailabilityCalendar({
   }, [doctorId, selectedDate, visitType]);
 
   const byDate = useMemo(() => new Map(dates.map((row) => [row.date, row])), [dates]);
-  const quick = Array.from({ length: QUICK_DAYS }, (_, index) => addDays(today, index));
+  const quick = Array.from({ length: QUICK_DAYS }, (_, index) => addDateOnlyDays(today, index));
   const quickAvailable = quick.some((date) => byDate.get(date)?.available);
   const nextAvailable = dates.find((row) => row.available && !quick.includes(row.date));
   const later = dates.filter((row) => row.available && !quick.includes(row.date));
@@ -223,9 +221,11 @@ export function AvailabilityCalendar({
                             type="button"
                             onClick={() => onSelectSlot?.(slot)}
                             aria-pressed={chosen}
-                            className={`min-h-11 w-full rounded-lg border px-2 text-sm font-medium ${chosen ? "border-teal-700 bg-teal-800 text-white" : "border-(--line) bg-white hover:border-teal-700"}`}
+                            aria-label={`${formatKathmanduTime(new Date(slot.startsAt))}, approximately ${slot.estimatedMinutes} minutes`}
+                            className={`flex min-h-14 w-full flex-col items-center justify-center rounded-lg border px-2 py-1 text-sm font-medium ${chosen ? "border-teal-700 bg-teal-800 text-white" : "border-(--line) bg-white hover:border-teal-700"}`}
                           >
-                            {new Date(slot.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            {formatKathmanduTime(new Date(slot.startsAt))}
+                            <span className="text-xs font-normal">~{slot.estimatedMinutes} min</span>
                           </button>
                         </li>
                       );

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DoctorProfileForm } from "@/src/components/doctor-profile-form";
 import { PatientDetailsForm } from "@/src/components/patient-details-form";
 import { StaffProfileForm } from "@/src/components/staff-profile-form";
@@ -59,8 +60,12 @@ function isProfile(value: unknown): value is Profile {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("Loading your profile…");
+  const [bookingRequired] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("booking") === "required",
+  );
   const isDoctor = profile?.roles.includes("DOCTOR") ?? false;
   const isAdmin = profile?.roles.some((role) => ["ADMIN", "SUPERADMIN"].includes(role)) ?? false;
   const isReceptionist = profile?.roles.includes("RECEPTIONIST") ?? false;
@@ -71,6 +76,10 @@ export default function ProfilePage() {
     void fetch("/api/v1/me", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const body = await response.json().catch(() => null);
+        if (body?.code === "MFA_REQUIRED") {
+          router.replace("/security/mfa");
+          return;
+        }
         if (!response.ok) throw new Error(body?.error ?? "Unable to load your profile.");
         if (!isProfile(body)) throw new Error("The profile response was invalid. Please refresh or contact support.");
         if (active) {
@@ -84,7 +93,7 @@ export default function ProfilePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
   if (!profile) {
     return (
@@ -100,7 +109,7 @@ export default function ProfilePage() {
         <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950">
           <span aria-hidden="true">←</span> Back to my dashboard
         </Link>
-        <PatientDetailsForm initialPatient={profile.patient} email={profile.email} displayName={profile.displayName} />
+        <PatientDetailsForm initialPatient={profile.patient} email={profile.email} displayName={profile.displayName} bookingRequired={bookingRequired} />
       </main>
     );
   }

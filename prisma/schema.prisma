@@ -307,9 +307,8 @@ model Doctor {
   @@map("doctors")
 }
 
-/// Reserved-slot durations per visit type (e.g. New consultation 30-35 min, Follow-up 15-20 min).
-/// A doctor may override the clinic-wide default for any visit type; unconfigured visit types fall
-/// back to the defaults in `duration-estimator.ts`.
+/// Base durations per visit type. Age and priority policy adjustments are applied after these
+/// configured bounds; unconfigured visit types fall back to `duration-estimator.ts` defaults.
 model VisitTypeDuration {
   id             String    @id @default(uuid()) @db.Uuid
   doctorId       String    @map("doctor_id") @db.Uuid

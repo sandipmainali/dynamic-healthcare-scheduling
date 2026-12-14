@@ -378,7 +378,6 @@ async function main() {
       modelVersion: "heuristic-v1",
       featureSchemaVersion: "features-v1",
       predictedMinutes: 25,
-      confidence: "0.8200",
       features: { visitType: "NEW", department: "CARD" },
     },
   });
