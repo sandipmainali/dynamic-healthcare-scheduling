@@ -31,8 +31,8 @@ const SEED_PASSWORD = process.env.SEED_PASSWORD ?? "SeedPassw0rd!";
 
 function nptOfficeHours() {
   return {
-    startLocalTime: new Date("1970-01-01T04:15:00Z"),
-    endLocalTime: new Date("1970-01-01T10:15:00Z"),
+    startLocalTime: new Date("1970-01-01T09:00:00Z"),
+    endLocalTime: new Date("1970-01-01T15:00:00Z"),
   };
 }
 
