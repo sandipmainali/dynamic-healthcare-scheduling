@@ -71,7 +71,9 @@ Open `http://localhost:3000/login` or `http://localhost:3000/signup`. The root p
 
 ## Verification
 
-The latest recorded run reported 80 unit tests passing across 15 files on 1 November 2026. A focused current-checkout run on 14 December 2026 passed 19 unit tests across seven files; typecheck and Prisma schema validation passed as well. The working tree now contains 26 unit-test files, including later additions; that newer set has not been represented by the November result. Raw tool transcripts were removed while curating the academic evidence, so this is a dated reported result rather than a retained machine log. Run checks against the current checkout before citing a current pass:
+The 1 November 2026 audit reported 80 unit tests passing across 15 files; that is a historical result. On 14 December 2026, all 116 tests across 26 unit-test files passed locally, with lint, clean-checkout Next.js type generation/typecheck, and Prisma validation. [PR #2](https://github.com/sandipmainali/dynamic-healthcare-scheduling/pull/2) then passed GitHub CI on `v1`, including Prisma migration/integrity setup, the seven-case PostgreSQL booking integration suite, the full unit suite, and the production image build. The CI integration suite covers booking overlap and conflict behavior; it does not verify payment/expiry races, the Supabase RLS migration, or production configuration. The raw November transcript was removed during evidence curation, so its result remains a dated report rather than a retained machine log.
+
+Run checks against the current checkout before citing a later pass:
 
 ```powershell
 npm run lint

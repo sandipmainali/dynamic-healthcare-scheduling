@@ -53,4 +53,4 @@ This diagram represents the installed SQL guard's allowed changes, **not proof o
 | Learned prediction | NOT STARTED | Heuristic only |
 | Historical consultation data | IN PROGRESS | Notes/check-in/out timestamps; no validated actual-duration pipeline |
 
-Tests: [estimator](../../tests/unit/duration-estimator.test.ts), [wall time](../../tests/unit/wall-time.test.ts), [templates](../../tests/unit/weekly-template-service.test.ts) pass; [booking DB suite](../../tests/integration/booking-service.test.ts) not run. Main tasks: APT-001/002/003/004, SCH-001/002/003/004, WAIT-001, DB-001/003. [Tracker](../engineering/TASK_TRACKER.md).
+Tests: [duration](../../tests/unit/duration-estimator.test.ts), [wall time](../../tests/unit/wall-time.test.ts), and [templates](../../tests/unit/weekly-template-service.test.ts) are covered by the 116-test unit suite; the [seven-case booking DB suite](../../tests/integration/booking-service.test.ts) passed in PR #2 CI against disposable PostgreSQL. Payment/expiry race coverage remains open. Main tasks: APT-001/002/003/004, SCH-001/002/003/004, WAIT-001, DB-001/003. [Tracker](../engineering/TASK_TRACKER.md).

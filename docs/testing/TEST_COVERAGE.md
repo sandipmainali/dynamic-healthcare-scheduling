@@ -2,7 +2,7 @@
 
 ## Later recorded unit-test result
 
-The 1 November 2026 audit report recorded **80 unit tests across 15 files** passing. Its raw execution transcript was removed during research-evidence cleanup. The current checkout contains **26 unit-test files**, including later additions that this dated result does not cover. This section records the reported historical full-suite result. On 14 December 2026, 19 focused unit tests passed across seven files; typecheck and Prisma schema validation also passed. These checks do not cover the complete test suite or database-backed concurrency.
+The 1 November 2026 audit report recorded **80 unit tests across 15 files** passing. Its raw execution transcript was removed during research-evidence cleanup. This is a historical result, not evidence for the current branch. On 14 December 2026, the current branch passed **116 unit tests across 26 files**, lint, Next.js route type generation/typecheck, and Prisma validation. PR #2 CI additionally passed clean PostgreSQL migrations/integrity, the seven-case booking integration suite, all unit tests, and the production image build. Payment/expiry races and Supabase RLS execution remain unverified.
 
 Audit execution date: **2026-10-17** (client timezone Asia/Katmandu). Source branch v1, commit 6e518ac. Node **22.17.1**, npm **10.9.2**, local Windows/PowerShell, existing installed dependencies. No packages installed, migrations/seeds/jobs/provider requests/deployments run. Private environment values were not read.
 
@@ -33,7 +33,7 @@ PowerShell npm/npx wrappers emitted **Test-Path: Access is denied** while probin
 | [trusted-device-and-branding](../../tests/unit/trusted-device-and-branding.test.ts) | 10 | TOTP age/helpers, token hash/expiry, image signatures, redirect backslash | Real cookies/device revocation or branding storage |
 | [wall-time](../../tests/unit/wall-time.test.ts) | 4 | UTC/Kathmandu local-day boundaries | All host timezones/DST or whole slot generator |
 | [weekly-template-service](../../tests/unit/weekly-template-service.test.ts) | 11 | Segment subtraction/reconstruction/template preview | Database replacement/copy/toggle atomicity |
-| [booking integration](../../tests/integration/booking-service.test.ts) | 7 | Concurrent reservation, application conflict mapping, direct database exclusion, and repeatable request-scoped cleanup | **NOT EXECUTED**; requires RUN_BOOKING_INTEGRATION_TESTS=1 and an isolated DATABASE_URL |
+| [booking integration](../../tests/integration/booking-service.test.ts) | 7 | Concurrent reservation, application conflict mapping, direct database exclusion, and repeatable request-scoped cleanup | **PASS in PR #2 CI** against an ephemeral PostgreSQL service; settlement/expiry races are outside this suite |
 
 No line/branch/statement coverage percentages were measured or invented. Unit assertions are partial evidence; no business workflow is declared production-ready from them.
 
@@ -54,7 +54,7 @@ No line/branch/statement coverage percentages were measured or invented. Unit as
 
 ## CI evidence
 
-[CI/CD](../../.github/workflows/ci-cd.yml) configures lint/typecheck/schema, a disposable PostgreSQL service, migrate deploy/integrity, then **unit tests only**. Docker image builds after quality; publish only main push. It does not run the existing integration suite, Supabase policy tests, browser tests, dependency scan or restore rehearsal. Configuration presence is not evidence a remote run passed.
+[CI/CD](../../.github/workflows/ci-cd.yml) runs lint/type generation/typecheck/schema validation, clean Prisma migration and integrity SQL, then seeds only its disposable PostgreSQL service and runs the booking integration and unit suites. PR #2 CI passed these checks and the image build on 14 December 2026. It does not run Supabase policy tests, browser tests, dependency scans, or restore rehearsals. The PR check does not prove a production rollout.
 
 ## Final consistency record
 

@@ -27,7 +27,7 @@
 - [x] Repository Prisma schema syntax validated in this audit (V-04; no deployed constraint implication).
 - [ ] Clean/upgrade replay, supplemental SQL installation, index drift and populated-data compatibility verified (DB-001).
 - [ ] Clinical state/history/queue writes atomic; measured patient overlap policy enforced (DB-003).
-- [x] Historical lint/typecheck and unit checks passed. The latest recorded run reported 80 tests across 15 files on 2026-11-01; the current checkout contains 26 unit-test files and has not been rerun as a whole.
+- [x] Current branch passed lint, clean-checkout type generation/typecheck, Prisma validation, all 116 unit tests, seven PostgreSQL booking integration cases, and the CI image build on 2026-12-14 (PR #2). Payment/expiry races and deployed Supabase RLS remain unverified.
 - [ ] Disposable integration/concurrency/authorization/RLS/browser suites pass on release artifact (TEST-002/003).
 - [ ] Keyboard/mobile/assistive workflows pass and labels/focus/errors reviewed (TEST-004).
 - [ ] Query/pool/job budgets and load failure handling measured (PERF-001).

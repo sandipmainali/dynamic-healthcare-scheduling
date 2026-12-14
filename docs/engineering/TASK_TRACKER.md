@@ -48,7 +48,7 @@ Priorities: **P0** critical security/patient-data/booking/financial integrity; *
 | [SEC-003](#sec-003) | Security | Approve retention, privacy claims and clinical data handling | NOT STARTED | P0 | [app/privacy/page.tsx](../../app/privacy/page.tsx); [app/terms/page.tsx](../../app/terms/page.tsx); [prisma/schema.prisma](../../prisma/schema.prisma); [src/server/services/medical-document-service.ts](../../src/server/services/medical-document-service.ts) | No legal/retention/encryption deployment assessment | DB-002; DOC-004 |
 | [SEC-004](#sec-004) | Security | Normalize request validation, bounds and errors | IN PROGRESS | P1 | [app/api/v1/recommendations/route.ts](../../app/api/v1/recommendations/route.ts); [app/api/v1/doctors/[doctorId]/availability/route.ts](../../app/api/v1/doctors/[doctorId]/availability/route.ts); [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts); [src/server/http.ts](../../src/server/http.ts) | Schema helper tests pass; route parsing tests absent | None |
 | [TEST-001](#test-001) | Testing | Run existing safe local quality checks | COMPLETED | P2 | [package.json](../../package.json); [vitest.config.ts](../../vitest.config.ts); [tests/unit](../../tests/unit); [docs/testing/TEST_COVERAGE.md](../../docs/testing/TEST_COVERAGE.md) | 2026-10-17 lint/typecheck/schema valid; 10 files, 58 unit tests passed | None |
-| [TEST-002](#test-002) | Testing | Create isolated migration/invariant/concurrency verification | IN PROGRESS | P0 | [tests/integration/booking-service.test.ts](../../tests/integration/booking-service.test.ts); [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [prisma/seed.ts](../../prisma/seed.ts) | Seven-case database suite is opt-in and not run; isolated PostgreSQL required | DB-001; APT-001; PAY-002; WAIT-001 |
+| [TEST-002](#test-002) | Testing | Create isolated migration/invariant/concurrency verification | IN PROGRESS | P0 | [tests/integration/booking-service.test.ts](../../tests/integration/booking-service.test.ts); [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [prisma/seed.ts](../../prisma/seed.ts) | Seven-case booking DB suite passes in CI; expiry/payment/waitlist race and RLS tests remain | DB-001; APT-001; PAY-002; WAIT-001 |
 | [TEST-003](#test-003) | Testing | Add route authorization and browser workflow regression | NOT STARTED | P0 | [tests](../../tests); [scripts/api-smoke.ts](../../scripts/api-smoke.ts); [app/api/v1](../../app/api/v1) | No route authorization/E2E/component framework found | RBAC-001; RBAC-002; AUTH-001; TEST-002 |
 | [TEST-004](#test-004) | Testing | Validate accessibility and responsive role workflows | IMPLEMENTED — UNVERIFIED | P2 | [src/components/modal.tsx](../../src/components/modal.tsx); [src/components/auth/fields.tsx](../../src/components/auth/fields.tsx); [src/components/portal-shell.tsx](../../src/components/portal-shell.tsx); [app/reset-password/page.tsx](../../app/reset-password/page.tsx) | No automated/manual browser accessibility checks | AUTH-001; PAT-002; DOC-001 |
 | [PERF-001](#perf-001) | Performance | Bound queries, batches and pool usage | NEEDS REFACTOR | P2 | [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [src/server/services/recommendation-service.ts](../../src/server/services/recommendation-service.ts); [src/server/services/outbox-service.ts](../../src/server/services/outbox-service.ts); [app/api/v1/me/doctor/schedule-blocks/route.ts](../../app/api/v1/me/doctor/schedule-blocks/route.ts); [src/server/db.ts](../../src/server/db.ts) | No benchmarks/load tests | SEC-004; DB-001 |
@@ -968,16 +968,16 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Create isolated migration/invariant/concurrency verification.  
-**Current implementation:** The seven-case DB suite is explicitly opt-in, tracks generated request IDs, and removes only rows it creates. CI migrates disposable PostgreSQL but runs unit tests only.
+**Current implementation:** The seven-case DB suite tracks generated request IDs and removes only rows it creates. CI uses an ephemeral PostgreSQL service, runs migrations and integrity SQL, seeds isolated fixtures, then executes the suite and all unit tests.
 **Evidence:** [tests/integration/booking-service.test.ts](../../tests/integration/booking-service.test.ts); [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [prisma/seed.ts](../../prisma/seed.ts).  
-**Verification:** Current unit regression tests pass. The seven-case DB suite has not been run; it requires RUN_BOOKING_INTEGRATION_TESTS=1 and an isolated DATABASE_URL.
-**Missing functionality / limits:** The suite still requires seeded reference patient/doctor/department IDs and an explicitly isolated disposable database; CI does not yet execute it.
+**Verification:** PR #2 CI passed all seven PostgreSQL booking integration cases and all 116 unit tests on 2026-12-14. The CI target is the disposable PostgreSQL service; test cleanup is request-ID-scoped.
+**Missing functionality / limits:** Payment/expiry, waitlist lifecycle, RLS role matrix, and other settlement/status races still need dedicated database-backed cases; CI does not apply the Supabase RLS migration.
 
 **Acceptance criteria:**
 
 - [ ] Use disposable test DB/fixtures and safe target guard.
 - [ ] Independent repeatable cases for overlap/same-key/expiry/settlement/waitlist/status races.
-- [ ] CI executes them.
+- [x] CI executes the booking concurrency and exclusion-constraint cases against disposable PostgreSQL.
 
 **Dependencies:** DB-001; APT-001; PAY-002; WAIT-001.  
 **Risk:** Critical invariants remain unverified.  

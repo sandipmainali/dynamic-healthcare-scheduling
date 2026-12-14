@@ -6,9 +6,9 @@ The repository contains unit tests under [`tests/unit/`](../../tests/unit) and a
 
 ## Dated results
 
-The latest recorded run, dated 1 November 2026, reported **80 unit tests passing across 15 files**. Raw tool transcripts were removed during evidence curation, so this is a dated reported result rather than a retained machine log. The current working tree contains **26 unit-test files**, including additions made after that run. The 1 November result must not be presented as a pass for those later changes. On 14 December 2026, a focused set of 19 unit tests across seven files passed, along with TypeScript typecheck and Prisma schema validation; no database-backed concurrency run was available. A focused current-checkout regression run on 14 December 2026 is recorded in the project status report; it does not cover the full suite or database-backed concurrency.
+The 1 November 2026 audit reported **80 unit tests passing across 15 files**; its raw transcript was removed during evidence curation. On 14 December 2026, the current branch passed **116 unit tests across 26 files**, lint, Next.js route type generation/typecheck, and Prisma validation. GitHub CI for [PR #2](https://github.com/sandipmainali/dynamic-healthcare-scheduling/pull/2) passed clean PostgreSQL migration/integrity setup, the seven-case booking integration suite, the full unit suite, and a production image build. The integration suite verifies database-backed booking conflict behavior. Payment/expiry races and Supabase RLS migration execution remain outside the current CI run.
 
-The integration suite writes appointment records and has historically required a configured `DATABASE_URL`. It must only be run against a known, disposable database with reviewed fixtures. A successful unit run does not prove transaction isolation, exclusion-constraint installation, external identity behavior, payment settlement, or provider refunds.
+The integration suite writes appointment records and requires a disposable PostgreSQL database with fixtures. CI uses an ephemeral PostgreSQL service, runs migrations and integrity SQL, seeds that isolated database, and executes the booking suite. A successful run does not prove deployed database state, external identity behavior, payment settlement/expiry races, or provider refunds.
 
 ## Current verification procedure
 
