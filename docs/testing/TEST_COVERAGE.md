@@ -1,5 +1,9 @@
 # Testing and verification report
 
+## Later recorded unit-test result
+
+The 1 November 2026 audit report recorded **80 unit tests across 15 files** passing. Its raw execution transcript was removed during research-evidence cleanup. The current checkout contains **26 unit-test files**, including later additions that this dated result does not cover. This section records the reported historical full-suite result. On 14 December 2026, 19 focused unit tests passed across seven files; typecheck and Prisma schema validation also passed. These checks do not cover the complete test suite or database-backed concurrency.
+
 Audit execution date: **2026-10-17** (client timezone Asia/Katmandu). Source branch v1, commit 6e518ac. Node **22.17.1**, npm **10.9.2**, local Windows/PowerShell, existing installed dependencies. No packages installed, migrations/seeds/jobs/provider requests/deployments run. Private environment values were not read.
 
 ## Executed checks
@@ -29,7 +33,7 @@ PowerShell npm/npx wrappers emitted **Test-Path: Access is denied** while probin
 | [trusted-device-and-branding](../../tests/unit/trusted-device-and-branding.test.ts) | 10 | TOTP age/helpers, token hash/expiry, image signatures, redirect backslash | Real cookies/device revocation or branding storage |
 | [wall-time](../../tests/unit/wall-time.test.ts) | 4 | UTC/Kathmandu local-day boundaries | All host timezones/DST or whole slot generator |
 | [weekly-template-service](../../tests/unit/weekly-template-service.test.ts) | 11 | Segment subtraction/reconstruction/template preview | Database replacement/copy/toggle atomicity |
-| [booking integration](../../tests/integration/booking-service.test.ts) | 4 | Intended same-slot concurrency, overlap, same-day rule, other-day booking | **NOT EXECUTED**; depends on demo IDs/order and mutates/deletes appointments |
+| [booking integration](../../tests/integration/booking-service.test.ts) | 7 | Concurrent reservation, application conflict mapping, direct database exclusion, and repeatable request-scoped cleanup | **NOT EXECUTED**; requires RUN_BOOKING_INTEGRATION_TESTS=1 and an isolated DATABASE_URL |
 
 No line/branch/statement coverage percentages were measured or invented. Unit assertions are partial evidence; no business workflow is declared production-ready from them.
 

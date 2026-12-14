@@ -1,6 +1,6 @@
 # Repository inventory
 
-Baseline 2026-10-17, v1 / 6e518ac. Initial working tree clean. 275 tracked filenames enumerated; ignored dependencies/generated builds/caches/binaries/private environment values excluded. Installed Next route docs read as required by AGENTS.md. Tracked supabase/.temp filenames noticed; linked-project/connection cache contents not read/copied.
+Historical inventory baseline: 2026-10-17, v1 / 6e518ac. The counts below describe that source snapshot, not the current checkout. The current repository has 17 Prisma migration directories and 26 unit-test files; the latest recorded result is 80 tests across 15 files from 1 November 2026, before later test additions. See [current project report](../PROJECT_STATUS_REPORT.md) and [test evidence](../testing/TEST_COVERAGE.md). The baseline enumerated 275 tracked filenames; ignored dependencies/generated builds/caches/binaries/private environment values were excluded. Tracked supabase/.temp filenames were noticed; linked-project/connection cache contents were not read/copied.
 
 67 v1 route files, 93 explicitly exported methods including GET aliases, plus auth/callback; 33 pages; 43 component TSX files; 27 models/20 enums; 13 Prisma/three Supabase SQL migrations; ten unit test files/one four-case DB suite.
 
@@ -16,10 +16,10 @@ Baseline 2026-10-17, v1 / 6e518ac. Initial working tree clean. 275 tracked filen
 | API | app/api/v1 | HTTP boundaries | [source](../api/API_REFERENCE.md) | Full static catalog; no smoke |
 | Domain | src/server/services | Business workflows | [source](../../src/server/services) | Mixed transactions |
 | Database | prisma | Schema/migrations/integrity/seed | [source](../../prisma/schema.prisma) | Schema valid; replay unknown |
-| Supabase | supabase/migrations | Trigger/selected RLS | [source](../../supabase/migrations) | Partial; grants unknown |
+| Supabase | supabase/migrations | Auth trigger; deny-by-default RLS/grants | [source](../../supabase/migrations) | Source configured; deployment unverified |
 | Validation | src/server/validation | Zod | [source](../../src/server/validation/appointment.ts) | Helpers tested; route gaps |
 | Client | src/components; src/lib | Forms/fetch/local state | [source](../../src/lib/api.ts) | No installed global state manager |
-| Quality | tests; scripts | Vitest/smoke | [source](../testing/TEST_COVERAGE.md) | 58 unit tests passed |
+| Quality | tests; scripts | Vitest/smoke | [source](../testing/TEST_COVERAGE.md) | Historical 2026-10-17 result: 58 tests; later recorded 2026-11-01 result: 80 tests/15 files; current tree: 26 unit-test files, not rerun |
 | Operations | .github; Dockerfile; Vercel | Quality/image/jobs | [source](../deployment/DEPLOYMENT_GUIDE.md) | No live evidence |
 | Documentation | docs | Audit/history | [source](../README.md) | Legacy claims retained as history |
 
@@ -264,7 +264,7 @@ prisma/sql/postgres_integrity.sql
 
 ~~~text
 supabase/migrations/20260826_auth_profiles_rls.sql
-supabase/migrations/20260904080626_auth_profiles_rls.sql
+supabase/migrations/20261214000000_server_only_public_data_access.sql
 supabase/migrations/20260914220000_auth_signup_prerequisites.sql
 ~~~
 

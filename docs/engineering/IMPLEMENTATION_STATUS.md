@@ -28,7 +28,7 @@ Canonical tracker totals: **49 tasks**: 2 COMPLETED, 6 IMPLEMENTED — UNVERIFIE
 | Signup/login/verification/session | IMPLEMENTED — UNVERIFIED | Provider lifecycle not run |
 | Recovery/device trust | IN PROGRESS | Browser-only revocation gap |
 | Invitation/activation/bootstrap | IN PROGRESS | Cross-system recovery, target MFA, atomic first admin missing |
-| Authorization/RLS | IN PROGRESS | MFA/resource/target-policy and table/grant gaps |
+| Authorization/RLS | IN PROGRESS | Staging and production RLS/grants verified on all public tables; Advisor and authenticated API checks remain |
 | Patient portal | IN PROGRESS | Profiles/browsing/documents/booking implemented, workflow evidence absent |
 | Doctor portal | IN PROGRESS | Schedules/notes/queues/referrals implemented, consistency/history gaps |
 | Admin/reception | IN PROGRESS | CRUD-like operations/fees/walk-in exist; oversight/governance incomplete |

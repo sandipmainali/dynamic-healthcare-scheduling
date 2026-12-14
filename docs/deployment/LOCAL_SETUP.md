@@ -47,6 +47,7 @@ Only names/purposes/conditional requirements are listed; no values are disclosed
 | NEXT_PUBLIC_SUPABASE_URL | Required identity/browser/server/storage project URL | src/lib/supabase/* |
 | NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Public provider key, required browser/SSR identity | src/lib/supabase/* |
 | SUPABASE_SERVICE_ROLE_KEY | Secret server-only invitation/bootstrap/storage administrative operations | src/lib/supabase/admin.ts |
+| IDEMPOTENCY_HASH_SECRET | Optional server-only key (minimum 32 characters) for booking request HMAC fingerprints; if omitted, DATABASE_URL supplies the key. Keep the selected key stable while booking request IDs may be retried. | src/server/services/booking-service.ts, src/server/env.ts |
 | NEXT_PUBLIC_APP_URL | Payment return origin (PaymentService requires it); smoke URL fallback; env helper default does not cover direct PaymentService reads | payment-service.ts, api-smoke.ts |
 | SUPERADMIN_BOOTSTRAP_SECRET | Temporary protected bootstrap key; remove/rotate after reviewed initial admin operation | bootstrap/route.ts |
 | CRON_SECRET | Required production job authentication; optional/unprotected when absent outside production | auth/cron.ts |

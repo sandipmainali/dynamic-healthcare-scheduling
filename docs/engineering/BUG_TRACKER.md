@@ -1,12 +1,12 @@
 # Bug tracker
 
-All entries are **open source findings**, not runtime-reproduced exploit claims. No fixes were made. Severity refers to impact; task priority/status live in [TASK_TRACKER.md](TASK_TRACKER.md). [Security findings](../security/SECURITY_AUDIT.md) supply related SEC-F IDs.
+Entries record source findings and their current disposition; they are not runtime-reproduced exploit claims. Severity refers to impact; task priority/status live in [TASK_TRACKER.md](TASK_TRACKER.md). [Security findings](../security/SECURITY_AUDIT.md) supply related SEC-F IDs.
 
 | Bug | Severity | Observed defect and source | Expected behavior / verification needed | Tasks |
 | --- | --- | --- | --- | --- |
-| BUG-001 | High | BookingService.create omits rules/grid/offer and active user/department checks | Reject invalid interval inside transaction, including changed schedules | APT-001, DOC-002 |
-| BUG-002 | High | Patient create/join schemas accept clinical priority, WALK_IN and duration override | Patient cannot self-triage or undersize clinical reservation | APT-002 |
-| BUG-003 | High | requestId replay not actor/payload-scoped | Known other patient's key yields no data/side effects | APT-003 |
+| BUG-001 | High | BookingService.create previously omitted schedule/grid/offer checks | Addressed in current source; verify schedule changes and concurrency in isolated DB tests | APT-001 |
+| BUG-002 | High | Patient create/join schemas previously accepted clinical priority, WALK_IN and duration override | Addressed in current schemas; focused booking and duration regression tests pass | APT-002 |
+| BUG-003 | High | requestId replay was not actor/payload-scoped | Owner and payload fingerprint checks are present; cross-patient and changed-payload replay cases still need runtime coverage | APT-003 |
 | BUG-004 | High | Generic clinical/document reads omit staff MFA | aal1 without trust denied consistently | RBAC-001 |
 | BUG-005 | High | Doctor check-in lacks appointment assignment | Wrong doctor gets403/404 with zero writes | RBAC-002 |
 | BUG-006 | High | Cancellation/transfer sets REFUNDED without provider request | Only provider-settled refund recorded as completed | PAY-001 |

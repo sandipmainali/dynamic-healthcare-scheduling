@@ -8,7 +8,7 @@ Session-protected routes call Supabase getUser and load application status/roles
 
 | Boundary | Source control | Current gap |
 | --- | --- | --- |
-| Patient bookings/waitlist/checkout | requirePatientContext + own patient lookup | Request priority/duration/WALK_IN accepted; replay owner/hash absent |
+| Patient bookings/waitlist/checkout | requirePatientContext + own patient lookup | Booking duration and triage priority are server-controlled; verify idempotency/replay behavior in route-level tests |
 | Doctor own clinical work | requireDoctorContext + assigned appointment checks | General check-in lacks assignment; generic reads omit MFA |
 | Operational/admin | requireRole, self/superadmin target checks in selected services | Inconsistent target-role and target MFA governance |
 | Medical files | User guard + owner/assigned appointment doctor + signed URL | Staff MFA absent; existing storage config unverified |

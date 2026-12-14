@@ -1,17 +1,17 @@
 # Data integrity and migration review
 
-Status: **IN PROGRESS**. Schema syntax validation passed. No database connection, migration replay, introspection, or live drift check was executed. Sources: [schema](../../prisma/schema.prisma), [Prisma SQL](../../prisma/migrations), [supplemental SQL](../../prisma/sql/postgres_integrity.sql), [Supabase SQL](../../supabase/migrations).
+Status: **IN PROGRESS**. On 2026-12-14, the 16 Prisma migrations present at that deployment and the server-only RLS migration were applied to a fresh staging project; the RLS migration was also applied to production. Post-commit checks verified RLS and restrictive browser-deny policies on all 28 public tables (27 Prisma tables plus `_prisma_migrations`) in both projects, with no `anon`/`authenticated` table or sequence grants. An anonymous production PostgREST request for patients returned HTTP 401. Supplemental integrity SQL, the other Supabase auth migrations, Supabase Advisor review, authenticated-role direct-data checks, and broader live drift review remain outstanding. A 17th migration was added after that check to install the doctor-overlap exclusion constraint through normal Prisma deployment; it is pending deployment and live verification. Sources: [schema](../../prisma/schema.prisma), [Prisma SQL](../../prisma/migrations), [supplemental SQL](../../prisma/sql/postgres_integrity.sql), [Supabase SQL](../../supabase/migrations).
 
 ## Enforcement map
 
 | Business invariant | Application code | Database evidence | Assessment |
 | --- | --- | --- | --- |
-| Doctor active appointment intervals cannot overlap | Doctor row lock + SERIALIZABLE in BookingService.create | appointments_no_active_overlap EXCLUDE gist on doctor_id and half-open tstzrange; installed only by db:integrity | Meaningful defense, deployment/concurrency unverified |
+| Doctor active appointment intervals cannot overlap | Doctor row lock + SERIALIZABLE in BookingService.create | appointments_no_active_overlap EXCLUDE gist on doctor_id and half-open tstzrange; now included in the Prisma migration chain and retained in db:integrity for legacy installs | Migration added; deployment and concurrency verification pending |
 | Adjacent appointments may touch at boundary | Candidate overlap compares strict inequalities | '[)' range | Covered structurally, no executed DB check |
 | One active same-patient/doctor booking per local day | BookingService uses localDayRangeInTimeZone and doctor lock | No corresponding constraint | Applies only to this writer; transfers/moves differ; end helper returns last millisecond yet query uses lt |
 | Patient cannot overlap visits across doctors | None found | None | Policy unresolved, DB-003 |
 | Working hours/grid/active offer exclusive to patient | Availability displays hours/grid/offers; booking insertion rejects active waitlist offers under the doctor lock | No cross-table appointment invariant | Active offers are serialized across the application booking and promotion paths; working-hours/grid enforcement at insertion and direct database writers remain open (APT-001) |
-| Idempotent booking | requestId replay before actor validation | Unique Appointment.requestId | Global replay unsafe when another key is known; APT-003 |
+| Idempotent booking | Authenticated patient and canonical payload fingerprint checked before replay | Unique Appointment.requestId | Current source scopes replay; concurrent replay regression remains |
 | Legal appointment transitions | Service status checks | SQL trigger permits specific state changes, not inserts or history completeness | HELD→CONFIRMED service branch conflicts; APT-004 |
 | Positive duration and valid interval | Zod/service partial validation | appointment/block/rule checks in supplemental SQL | Not installed by migrate deploy alone |
 | Valid fees/payments | Fee/checkout services | Nonnegative amount/currency checks in supplemental SQL; fee scope check/partial uniques in Prisma migration | No refund accounting invariant or fee interval exclusion |
@@ -44,13 +44,13 @@ The SQL overlap predicate excludes CANCELLED/NO_SHOW/RESCHEDULED/EXPIRED, so **C
 | 20261017000000_doctor_status_window | Return-time/reason/status-change timestamp |
 | 20261018000000_earlier_appointment_waitlist | Optional existing-appointment FK/index for earlier requests |
 
-Supabase SQL files: 20260826_auth_profiles_rls.sql and 20260904080626_auth_profiles_rls.sql repeat trigger/selected policies; 20260914220000_auth_signup_prerequisites.sql replaces trigger with explicit IDs/timestamps and PATIENT prerequisite seed. [apply-supabase](../../prisma/apply-supabase.ts) replays all files lexically with no migration ledger; final function definition supersedes older ones. Earlier filename lengths are irregular. Reapplication and deployment ordering need isolated verification.
+Supabase SQL files: `20260826_auth_profiles_rls.sql` is the retained copy of the old trigger/selected-policy migration; its byte-identical duplicate was removed. `20260914220000_auth_signup_prerequisites.sql` replaces the trigger with explicit IDs/timestamps and a PATIENT prerequisite seed. `20261214000000_server_only_public_data_access.sql` adds deny-by-default RLS and privilege revocations across `public`. [apply-supabase](../../prisma/apply-supabase.ts) replays all files lexically with no migration ledger. Reapplication and deployment ordering need isolated verification.
 
 ## Repository discrepancies requiring confirmation
 
 1. Prisma declares `@@index([doctorId, departmentId, visitType, effectiveFrom])`. The 20261015 sequence creates the long index (PostgreSQL truncates names), renames it, then drops that renamed index. This appears to leave schema/index drift. The original init unique index `consultation_fees_doctor_id_department_id_visit_type_effect_key` is not dropped in this sequence, while new scope-specific unique indexes also exist. Static inference only; inspect pg_indexes and Prisma diff on a disposable replay before a repair.
 2. Supplemental integrity SQL has no Prisma migration tracking. A valid Prisma schema/migration ledger cannot prove exclusions/checks/trigger are installed.
-3. RLS for most newer clinical tables is absent from repository SQL; direct-data grants/live exposure are unknown. See DB-002 and [security](../security/SECURITY_AUDIT.md).
+3. `20261214000000_server_only_public_data_access.sql` enables RLS and installs restrictive deny policies for browser roles on every public table, with explicit coverage assertions for all 27 Prisma tables. Staging and production application and effective table/sequence grants were verified; an anonymous production patient request returned HTTP 401. Supabase Advisor review and authenticated-role direct PostgREST tests remain outstanding. See DB-002 and [security](../security/SECURITY_AUDIT.md).
 4. `resultingAppointmentId`, `uploadedByUserId`, `updatedById` are scalar identifiers without corresponding FKs where noted in [relationships](RELATIONSHIPS.md).
 5. UUID/updatedAt defaults are often Prisma client defaults, not database defaults. Newest auth trigger compensates explicitly; earlier trigger definitions do not.
 

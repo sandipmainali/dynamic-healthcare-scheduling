@@ -115,9 +115,9 @@ These are source summaries, not a promise that the workflow succeeds in a deploy
 
 ### POST /appointments
 
-**Request:** doctorId/departmentId UUID, startsAt ISO datetime, visitType enum; optional estimatedMinutes 5–240, priority, reason max1000, symptoms max2000, documentIds up to3 UUIDs. Optional UUID Idempotency-Key (generated if absent).
+**Request:** doctorId/departmentId UUID, startsAt ISO datetime, patient visitType enum, reason max 1000, symptoms max 2000, and up to three document UUIDs. The strict schema rejects patient-supplied estimatedMinutes and priority. Optional UUID Idempotency-Key (generated if absent).
 
-**Response/limitations:** 201 id/reference/status/startsAt/endsAt/estimatedMinutes/holdExpiresAt/consultationFeeMinor/feeCurrency. Patient controls priority/duration today; APT-002.
+**Response/limitations:** 201 id/reference/status/startsAt/endsAt/estimatedMinutes/holdExpiresAt/consultationFeeMinor/feeCurrency. The server calculates duration using visit type, doctor/clinic configuration, and age rules; booking validates the full interval against the active schedule. Authorized staff assign triage priority through a separate endpoint.
 
 ### GET /appointments
 
