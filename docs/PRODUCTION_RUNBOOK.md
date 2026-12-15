@@ -81,6 +81,9 @@ after first bootstrap, or remove it from the environment.
    ```
 
    Use `DIRECT_URL` for both commands. Do not run `prisma migrate dev` against production.
+   The rate-limit bucket table is created by the Prisma migrations. Keep the scheduled
+   `expire-holds` job enabled; it releases expired appointment holds and removes old rate-limit
+   buckets.
 5. Deploy a Preview branch and run smoke tests. Promote the same commit to Production only after
    UAT and release-gate approval.
 6. Confirm the scheduled-jobs workflow (or Vercel Cron on Pro) succeeds and inspect first invocations in

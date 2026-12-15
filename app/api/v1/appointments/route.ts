@@ -10,6 +10,7 @@ import { PaymentService } from "@/src/server/services/payment-service";
 import { listPatientAppointments } from "@/src/server/services/patient-appointment-list";
 import { createAppointmentSchema } from "@/src/server/validation/appointment";
 import { isPatientProfileComplete } from "@/src/server/lib/patient-profile";
+import { API_RATE_LIMITS, checkRequestRateLimit, rateLimitResponse } from "@/src/server/services/request-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const rateLimit = await checkRequestRateLimit(prisma, request, API_RATE_LIMITS.appointmentBooking);
+    if (!rateLimit.allowed) return rateLimitResponse(rateLimit);
+
     const parsed = createAppointmentSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid request", issues: parsed.error.flatten() }, { status: 400 });
@@ -54,7 +58,6 @@ export async function POST(request: Request) {
     await documents.assertAttachable(patient.patientId, documentIds, replay?.id);
     const booking = new BookingService(prisma);
     await new PaymentService(prisma, booking).expireStaleStripeCheckouts();
-    await booking.expireHolds();
     const appointment = await booking.create({
       ...bookingInput,
       patientId: patient.patientId,

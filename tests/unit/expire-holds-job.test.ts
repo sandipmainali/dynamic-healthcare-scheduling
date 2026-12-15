@@ -4,6 +4,7 @@ const calls = vi.hoisted(() => ({
   order: [] as string[],
   expired: vi.fn(),
   closedCheckouts: vi.fn(),
+  prunedRateLimitBuckets: vi.fn(),
 }));
 
 vi.mock("@/src/server/db", () => ({ prisma: {} }));
@@ -23,6 +24,12 @@ vi.mock("@/src/server/services/payment-service", () => ({
     };
   },
 }));
+vi.mock("@/src/server/services/request-rate-limit", () => ({
+  pruneRequestRateLimitBuckets: async () => {
+    calls.order.push("rate-limits");
+    return calls.prunedRateLimitBuckets();
+  },
+}));
 
 import { POST } from "@/app/api/v1/jobs/expire-holds/route";
 
@@ -32,6 +39,7 @@ afterEach(() => {
   calls.order.length = 0;
   calls.expired.mockReset();
   calls.closedCheckouts.mockReset();
+  calls.prunedRateLimitBuckets.mockReset();
   if (originalCronSecret === undefined) delete process.env.CRON_SECRET;
   else process.env.CRON_SECRET = originalCronSecret;
 });
@@ -41,6 +49,7 @@ describe("expire-holds job", () => {
     process.env.CRON_SECRET = "test-secret";
     calls.expired.mockResolvedValue(2);
     calls.closedCheckouts.mockReturnValue(1);
+    calls.prunedRateLimitBuckets.mockResolvedValue(3);
 
     const response = await POST(
       new Request("https://app.example/api/v1/jobs/expire-holds", {
@@ -50,8 +59,8 @@ describe("expire-holds job", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ expired: 2, closedCheckouts: 1 });
-    expect(calls.order).toEqual(["checkouts", "holds"]);
+    expect(await response.json()).toEqual({ expired: 2, closedCheckouts: 1, prunedRateLimitBuckets: 3 });
+    expect(calls.order).toEqual(["checkouts", "holds", "rate-limits"]);
   });
 
   it("does not run without the configured cron secret", async () => {

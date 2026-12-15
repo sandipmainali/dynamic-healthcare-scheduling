@@ -5,11 +5,15 @@ import { RecommendationService } from "@/src/server/services/recommendation-serv
 import { tryUserContext } from "@/src/server/auth/require-user";
 import type { VisitType } from "@/src/generated/prisma/client";
 import { dateOnlySchema, patientVisitTypeSchema, uuidSchema } from "@/src/server/validation/appointment";
+import { API_RATE_LIMITS, checkRequestRateLimit, rateLimitResponse } from "@/src/server/services/request-rate-limit";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
+    const rateLimit = await checkRequestRateLimit(prisma, request, API_RATE_LIMITS.recommendations);
+    if (!rateLimit.allowed) return rateLimitResponse(rateLimit);
+
     const url = new URL(request.url);
     const parsedDate = dateOnlySchema.safeParse(url.searchParams.get("date"));
     if (!parsedDate.success) {

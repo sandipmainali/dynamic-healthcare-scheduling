@@ -51,12 +51,12 @@ jobs:
         env:
           RUN_BOOKING_INTEGRATION_TESTS: "1"
           TZ: UTC
-        run: npx vitest run tests/integration/booking-service.test.ts
+        run: npx vitest run tests/integration/booking-service.test.ts tests/integration/request-rate-limit.test.ts
       - name: Run PostgreSQL scheduling and rate-limit tests (New York)
         env:
           RUN_BOOKING_INTEGRATION_TESTS: "1"
           TZ: America/New_York
-        run: npx vitest run tests/integration/booking-service.test.ts
+        run: npx vitest run tests/integration/booking-service.test.ts tests/integration/request-rate-limit.test.ts
       - run: npx vitest run tests/unit
 
   build:

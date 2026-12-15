@@ -3,6 +3,7 @@ import { prisma } from "@/src/server/db";
 import { jsonError, jsonOk } from "@/src/server/http";
 import { BookingService } from "@/src/server/services/booking-service";
 import { PaymentService } from "@/src/server/services/payment-service";
+import { pruneRequestRateLimitBuckets } from "@/src/server/services/request-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,8 @@ export async function POST(request: Request) {
     requireCronSecret(request);
     const closedCheckouts = await new PaymentService(prisma).expireStaleStripeCheckouts();
     const expired = await new BookingService(prisma).expireHolds();
-    return jsonOk({ expired, closedCheckouts: closedCheckouts.expired });
+    const prunedRateLimitBuckets = await pruneRequestRateLimitBuckets(prisma);
+    return jsonOk({ expired, closedCheckouts: closedCheckouts.expired, prunedRateLimitBuckets });
   } catch (error) {
     return jsonError(error);
   }
