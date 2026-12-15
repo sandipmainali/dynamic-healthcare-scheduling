@@ -63,6 +63,7 @@ export function AvailabilityCalendar({
   const [loadingDates, setLoadingDates] = useState(true);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dateRequestVersion, setDateRequestVersion] = useState(0);
 
   useEffect(() => {
     if (!doctorId) return;
@@ -84,7 +85,12 @@ export function AvailabilityCalendar({
         onDatesLoaded?.(body.dates);
       })
       .catch((cause: Error) => {
-        if (active) setError(cause.message);
+        if (active) {
+          setDates([]);
+          setSelectedDate(null);
+          setSlots([]);
+          setError(cause.message);
+        }
       })
       .finally(() => {
         if (active) setLoadingDates(false);
@@ -94,7 +100,7 @@ export function AvailabilityCalendar({
     };
     // onAvailabilityChecked/onDatesLoaded are excluded: callers pass a fresh inline function every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doctorId, today, days, visitType]);
+  }, [doctorId, today, days, visitType, dateRequestVersion]);
 
   useEffect(() => {
     let active = true;
@@ -165,26 +171,42 @@ export function AvailabilityCalendar({
 
   return (
     <div className="space-y-4">
-      {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
-
-      <div role="group" aria-label="Choose a date" className="grid grid-cols-3 gap-2 sm:gap-3">
-        {quick.map((date) => card(date, byDate.get(date)))}
-      </div>
-
-      {!quickAvailable ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-          {nextAvailable ? (
-            <>
-              <p className="font-semibold">No times in the next 3 days.</p>
-              <p className="mt-1">Next available: <strong>{parts(nextAvailable.date, today).long}</strong> ({nextAvailable.slotCount} open).</p>
-            </>
-          ) : (
-            <p className="font-semibold">No open dates in the next {days} days. Join the waitlist below and we will notify you.</p>
-          )}
+      {error ? (
+        <div role="alert" className="space-y-2 text-sm text-rose-700">
+          <p>Could not load appointment availability: {error}</p>
+          <button
+            type="button"
+            disabled={loadingDates}
+            onClick={() => setDateRequestVersion((version) => version + 1)}
+            className="min-h-11 font-semibold underline underline-offset-2 disabled:opacity-50"
+          >
+            Try again
+          </button>
         </div>
       ) : null}
 
-      {later.length ? (
+      {!error ? (
+        <>
+          <div role="group" aria-label="Choose a date" className="grid grid-cols-3 gap-2 sm:gap-3">
+            {quick.map((date) => card(date, byDate.get(date)))}
+          </div>
+
+          {!quickAvailable ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+              {nextAvailable ? (
+                <>
+                  <p className="font-semibold">No times in the next 3 days.</p>
+                  <p className="mt-1">Next available: <strong>{parts(nextAvailable.date, today).long}</strong> ({nextAvailable.slotCount} open).</p>
+                </>
+              ) : (
+                <p className="font-semibold">No open dates in the next {days} days. Join the waitlist below and we will notify you.</p>
+              )}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {!error && later.length ? (
         <div>
           <button
             type="button"
@@ -202,7 +224,7 @@ export function AvailabilityCalendar({
         </div>
       ) : null}
 
-      {selectedDate ? (
+      {!error && selectedDate ? (
         <div aria-live="polite">
           <p className="mb-2 text-sm font-semibold text-slate-800">Times on {parts(selectedDate, today).long}</p>
           {loadingSlots ? (
