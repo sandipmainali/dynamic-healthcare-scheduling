@@ -21,7 +21,9 @@ Session-protected routes call Supabase getUser and load application status/roles
 
 Most write schemas use Zod; invalid parse returns400 with issues. Some routes type-assert JSON or cast enums. Malformed JSON, invalid UUIDs/enums and Prisma conflicts can reach generic500. Domain/authorization/booking errors map through [http.ts](../../src/server/http.ts) and [errors.ts](../../src/server/errors.ts). Request IDs/correlation are not systematically generated.
 
-Returned payment/history/offer rows in appointment detail are broad; review least-data response projections before real use. Public doctors includes clinician email/license/status/profile data; approve publication scope. Clinical/private note projections are deliberately restricted for patients, but need negative tests.
+Returned payment/history/offer rows in appointment detail are broad; review least-data response projections before real use. Public doctor directory and detail endpoints omit email and license number; review whether the remaining clinical status and profile fields are appropriate for publication. Clinical/private note projections are deliberately restricted for patients, but need negative tests.
+
+The enforced page CSP is generated per request in `proxy.ts` with a nonce for Next.js scripts. Nonce-based CSP requires dynamic rendering for pages that use it. Its source list allows the configured Supabase origin for auth and hosted images, Stripe's required script/frame/connect endpoints, and the eSewa checkout form destination. Add only exact provider/image origins when integrations change; development alone enables `unsafe-eval`.
 
 No explicit CORS allow-list or origin/CSRF mutation middleware was found. This is a review gap, not proof of a demonstrated cross-site exploit. Test actual cookie SameSite/credential/browser behavior and provider callback exceptions. No application rate limiter or universally bounded input body strategy was found. Public calendar queries can fan out to60 days.
 

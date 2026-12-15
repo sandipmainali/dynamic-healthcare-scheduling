@@ -20,9 +20,6 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
-  },
   "overrides": {
     "@prisma/config": {
       "effect": "3.22.1"

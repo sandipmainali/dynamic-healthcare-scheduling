@@ -106,7 +106,7 @@ export default function ProfilePage() {
   if (!isStaff && profile.patient) {
     return (
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
-        <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950">
+        <Link href={dashboardHrefForRoles(profile.roles)} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950">
           <span aria-hidden="true">←</span> Back to my dashboard
         </Link>
         <PatientDetailsForm initialPatient={profile.patient} email={profile.email} displayName={profile.displayName} bookingRequired={bookingRequired} />
