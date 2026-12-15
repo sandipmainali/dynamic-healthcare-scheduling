@@ -1,6 +1,6 @@
 # UML and editable diagrams
 
-These diagrams describe **current source**, including known non-atomic/error paths. They are not target-remediation diagrams or deployed-topology evidence. Mermaid source is retained for editing; no renderer/export/browser verification was executed.
+These diagrams were authored against the earlier 31 October 2026 source snapshot. They are retained as editable historical design artifacts, not as current workflow evidence. Booking, security, and deployment behavior has changed since they were drawn; refresh and review each diagram before including it in a current viva or paper. They do not establish live topology, and no renderer/export verification is recorded.
 
 ## D01 — system architecture
 

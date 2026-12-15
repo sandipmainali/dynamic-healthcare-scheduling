@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
 import { AvailabilityService } from "@/src/server/services/availability-service";
 import { BookingService } from "@/src/server/services/booking-service";
+import { isPatientProfileComplete } from "@/src/server/lib/patient-profile";
 
 /** Minimum notice before any rebooked slot, and how far ahead we search for one. */
 const TRANSFER_LEAD_MS = 30 * 60_000;
@@ -19,14 +20,19 @@ export class DoctorStatusService {
    * the search begins at the later of the original appointment time and now + lead time, and scans
    * forward day by day so a fully booked day rolls over to the next working day.
    */
-  private async nextOpenSlot(doctorId: string, visitType: Parameters<AvailabilityService["listSlots"]>[2], notBefore: Date) {
+  private async nextOpenSlot(
+    doctorId: string,
+    visitType: Parameters<AvailabilityService["listSlots"]>[2],
+    notBefore: Date,
+    patientDateOfBirth?: Date | null,
+  ) {
     const availability = new AvailabilityService(this.db);
     const earliest = new Date(Math.max(notBefore.getTime(), this.clock().getTime() + TRANSFER_LEAD_MS));
     // Start one day early so doctors in timezones ahead/behind UTC are not skipped.
     const first = new Date(earliest.getTime() - 86_400_000);
     for (let offset = 0; offset <= TRANSFER_SEARCH_DAYS; offset += 1) {
       const day = new Date(first.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
-      const slots = await availability.listSlots(doctorId, day, visitType);
+      const slots = await availability.listSlots(doctorId, day, visitType, { patientDateOfBirth });
       const slot = slots.find((candidate) => candidate.startsAt >= earliest);
       if (slot) return slot;
     }
@@ -129,7 +135,9 @@ export class DoctorStatusService {
       let offered = false;
       for (const peer of peers) {
         const date = appointment.startsAt.toISOString().slice(0, 10);
-        const slots = await availability.listSlots(peer.id, date, appointment.visitType);
+        const slots = await availability.listSlots(peer.id, date, appointment.visitType, {
+          patientDateOfBirth: appointment.patient.dateOfBirth,
+        });
         const slot = slots[0];
         if (!slot) continue;
         await this.db.transferOffer.updateMany({
@@ -238,7 +246,12 @@ export class DoctorStatusService {
       });
       let best: Awaited<ReturnType<DoctorStatusService["nextOpenSlot"]>> = null;
       for (const candidate of candidates) {
-        const found = await this.nextOpenSlot(candidate.id, appointment.visitType, appointment.startsAt);
+        const found = await this.nextOpenSlot(
+          candidate.id,
+          appointment.visitType,
+          appointment.startsAt,
+          appointment.patient.dateOfBirth,
+        );
         if (found && (!best || found.startsAt < best.startsAt)) {
           best = found;
           targetDoctor = candidate;
@@ -247,7 +260,12 @@ export class DoctorStatusService {
     }
     if (!targetDoctor) throw new DomainError("No available doctor was found in the target department");
 
-    const slot = await this.nextOpenSlot(targetDoctor.id, appointment.visitType, appointment.startsAt);
+    const slot = await this.nextOpenSlot(
+      targetDoctor.id,
+      appointment.visitType,
+      appointment.startsAt,
+      appointment.patient.dateOfBirth,
+    );
     if (!slot) throw new DomainError("The target doctor has no open upcoming slots in the next two weeks");
 
     await this.db.transferOffer.updateMany({
@@ -311,16 +329,27 @@ export class DoctorStatusService {
   }) {
     const offer = await this.db.transferOffer.findUniqueOrThrow({
       where: { id: params.offerId },
-      include: { appointment: true },
+      include: { appointment: { include: { patient: { select: { dateOfBirth: true } } } } },
     });
     if (offer.appointment.patientId !== params.patientId) throw new DomainError("Offer does not belong to this patient", 403);
     if (offer.status !== "OFFERED") throw new DomainError("Offer is no longer active");
+    if (params.decision === "RESCHEDULE") {
+      const patient = await this.db.patient.findUnique({ where: { id: params.patientId } });
+      if (!patient || !isPatientProfileComplete(patient)) {
+        throw new DomainError("Complete your name, date of birth, and phone number before rescheduling.", 409, "PATIENT_PROFILE_INCOMPLETE");
+      }
+    }
     if (params.decision === "ACCEPT") {
       // The offer may have sat unanswered: re-verify the proposed time is still in the future and free,
       // otherwise move to the next open slot rather than booking into the past or a taken slot.
       let startsAt = offer.proposedStartsAt;
       let endsAt = offer.proposedEndsAt;
-      const next = await this.nextOpenSlot(offer.toDoctorId, offer.appointment.visitType, startsAt);
+      const next = await this.nextOpenSlot(
+        offer.toDoctorId,
+        offer.appointment.visitType,
+        startsAt,
+        offer.appointment.patient.dateOfBirth,
+      );
       if (!next) throw new DomainError("No upcoming slot is available with this doctor. Please choose a refund or reschedule.", 409);
       if (next.startsAt.getTime() !== startsAt.getTime()) {
         startsAt = next.startsAt;

@@ -5,6 +5,7 @@ import { DomainError } from "@/src/server/errors";
 import { AvailabilityService, type AvailableSlot } from "@/src/server/services/availability-service";
 import { BookingService, isExclusionConstraintViolation } from "@/src/server/services/booking-service";
 import { pickEarlierSlot } from "@/src/server/lib/earlier-slot";
+import { isPatientProfileComplete } from "@/src/server/lib/patient-profile";
 import { priorityScore } from "@/src/server/services/duration-estimator";
 
 const NOTIFY_WINDOW_MINUTES = 30;
@@ -208,7 +209,13 @@ export class WaitlistService {
       const availability = this.availability(tx);
       const now = this.clock();
       for (const candidate of candidates) {
-        const slots = await availability.listSlots(doctorId, localDate, candidate.visitType);
+        const patient = await tx.patient.findUnique({
+          where: { id: candidate.patientId },
+          select: { dateOfBirth: true, userId: true },
+        });
+        const slots = await availability.listSlots(doctorId, localDate, candidate.visitType, {
+          patientDateOfBirth: patient?.dateOfBirth,
+        });
         const current = candidate.currentAppointment;
         const earlier = candidate.currentAppointmentId !== null;
         let slot: AvailableSlot | null = slots[0] ?? null;
@@ -228,7 +235,6 @@ export class WaitlistService {
             offeredEndsAt: slot.endsAt,
           },
         });
-        const patient = await tx.patient.findUnique({ where: { id: candidate.patientId } });
         if (patient?.userId) {
           await tx.notification.create({
             data: {
@@ -254,6 +260,10 @@ export class WaitlistService {
 
   /** Patient accepts the offered slot: re-checks availability and books (or moves their booking) atomically. */
   async confirm(waitlistId: string, patientId: string, actorUserId?: string) {
+    const patientProfile = await this.db.patient.findUnique({ where: { id: patientId } });
+    if (!patientProfile || !isPatientProfileComplete(patientProfile)) {
+      throw new DomainError("Complete your name, date of birth, and phone number before booking.", 409, "PATIENT_PROFILE_INCOMPLETE");
+    }
     const entry = await this.db.waitlistEntry.findFirst({ where: { id: waitlistId, patientId } });
     if (!entry) throw new DomainError("Waitlist entry not found", 404);
     if (entry.status !== "NOTIFIED") throw new DomainError("This waitlist offer is no longer active");
@@ -270,7 +280,10 @@ export class WaitlistService {
     if (entry.currentAppointmentId) return this.confirmEarlier(entry, actorUserId);
 
     const localDate = entry.preferredDate.toISOString().slice(0, 10);
-    const slots = await this.availability().listSlots(entry.doctorId, localDate, entry.visitType, { ignoreOfferForEntryId: entry.id });
+    const slots = await this.availability().listSlots(entry.doctorId, localDate, entry.visitType, {
+      ignoreOfferForEntryId: entry.id,
+      patientDateOfBirth: patientProfile.dateOfBirth,
+    });
     const slot = slots.find((row) => row.startsAt.getTime() === entry.offeredStartsAt?.getTime()) ?? slots[0];
     if (!slot) {
       const released = await this.release(entry, "EXPIRED");
@@ -324,8 +337,13 @@ export class WaitlistService {
         const doctor = await tx.doctor.findUniqueOrThrow({ where: { id: entry.doctorId }, select: { consultationTimezone: true } });
         const localDate = formatInTimeZone(offeredStartsAt, doctor.consultationTimezone, "yyyy-MM-dd");
         const vacatedDate = formatInTimeZone(current.startsAt, doctor.consultationTimezone, "yyyy-MM-dd");
+        const patient = await tx.patient.findUnique({
+          where: { id: current.patientId },
+          select: { userId: true, dateOfBirth: true },
+        });
         const slots = await this.availability(tx).listSlots(entry.doctorId, localDate, entry.visitType, {
           ignoreOfferForEntryId: entry.id,
+          patientDateOfBirth: patient?.dateOfBirth,
         });
         const slot = pickEarlierSlot(
           slots.filter((row) => row.startsAt.getTime() === offeredStartsAt.getTime()),
@@ -378,7 +396,6 @@ export class WaitlistService {
           },
         });
         await tx.waitlistEntry.update({ where: { id: entry.id }, data: { status: "CONFIRMED" } });
-        const patient = await tx.patient.findUnique({ where: { id: current.patientId }, select: { userId: true } });
         if (patient?.userId) {
           await tx.notification.create({
             data: {

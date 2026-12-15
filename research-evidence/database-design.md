@@ -119,6 +119,6 @@ The fee migration [20261015000000_global_doctor_fee_scopes/migration.sql](../pri
 
 ## Policy and consistency boundaries
 
-**PARTIALLY IMPLEMENTED:** RLS SQL covers selected tables in [auth_profiles_rls.sql](../supabase/migrations/20260904080626_auth_profiles_rls.sql), lines 55–144. RLS enabling statements also occur in the trusted-device/settings migration. Comparable consultation-note/document policy coverage was not found in the migration search. This does not establish deployed exposure: effective roles, grants, policies and storage configuration are **UNKNOWN**.
+**PARTIALLY IMPLEMENTED AT AUDIT TIME:** RLS SQL covered selected tables in [auth_profiles_rls.sql](../supabase/migrations/20260826_auth_profiles_rls.sql), lines 55–144. RLS enabling statements also occurred in the trusted-device/settings migration. Comparable consultation-note/document policy coverage was not found in that migration search. This does not establish deployed exposure: effective roles, grants, policies and storage configuration are **UNKNOWN**.
 
 A foreign key on each of an appointment's doctor/department columns does not itself enforce a matching DoctorDepartment membership. Likewise separate note doctor/patient foreign keys do not assert they match the linked appointment. The service performs some such checks, but the schema is not a complete cross-entity clinical invariant specification. A `version` field does not automatically provide compare-and-swap protection. Resulting behavior must be tested as specified in [evaluation-plan.md](evaluation-plan.md).

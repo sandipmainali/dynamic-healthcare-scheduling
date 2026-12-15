@@ -4,13 +4,13 @@
 
 ## Correctness and access
 
-- [ ] Authoritative working hours/grid/duration/active doctor+department/offer eligibility inside booking transaction (APT-001/002).
-- [ ] Actor/payload-bound replay and concurrency-safe retry (APT-003, DB-003).
+- [ ] Booking now checks working hours/grid, server-derived duration, active doctor/department, and offered-slot eligibility inside the transaction; database-backed boundary/concurrency evidence remains outstanding (APT-001/002).
+- [ ] Owner/payload-scoped replay and bounded concurrency retry are present in source; cross-patient, changed-payload, and same-payload document retry evidence remains outstanding (APT-003, DB-003).
 - [ ] Hold clock expiry and legal transitions agree; settlement/expiry races tested (APT-004, PAY-002).
-- [ ] Staff MFA and assigned resource checks on every sensitive route/page (RBAC-001/002).
+- [ ] Staff MFA and assigned-doctor check-in checks are present in current source; verify every sensitive route/page with the role matrix (RBAC-001/002).
 - [ ] Target-role/invitation/MFA/license activation governance tested (RBAC-003, AUTH-002/003).
 - [ ] Security-event device/session revocation tested through real provider paths (AUTH-004, ADM-002).
-- [ ] All direct-data exposed tables/grants/RLS isolated for anonymous/other user/inactive/aal1 (DB-002).
+- [ ] Deny-by-default browser Data API policy and grants were catalog-checked in staging/production; authenticated-role direct-data tests and Supabase Advisor review remain (DB-002).
 
 ## Clinical and financial workflows
 
@@ -27,7 +27,7 @@
 - [x] Repository Prisma schema syntax validated in this audit (V-04; no deployed constraint implication).
 - [ ] Clean/upgrade replay, supplemental SQL installation, index drift and populated-data compatibility verified (DB-001).
 - [ ] Clinical state/history/queue writes atomic; measured patient overlap policy enforced (DB-003).
-- [x] Existing lint/typecheck and 58 unit tests passed locally (V-01–03; limited scope).
+- [x] Current branch passed lint, clean-checkout type generation/typecheck, Prisma validation, all 116 unit tests, seven PostgreSQL booking integration cases, and the CI image build on 2026-12-14 (PR #2). Payment/expiry races and deployed Supabase RLS remain unverified.
 - [ ] Disposable integration/concurrency/authorization/RLS/browser suites pass on release artifact (TEST-002/003).
 - [ ] Keyboard/mobile/assistive workflows pass and labels/focus/errors reviewed (TEST-004).
 - [ ] Query/pool/job budgets and load failure handling measured (PERF-001).

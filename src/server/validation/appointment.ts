@@ -1,17 +1,24 @@
 import { z } from "zod";
 import { localTimeSchema } from "@/src/server/validation/availability";
 
+export const visitTypeSchema = z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]);
+export const patientVisitTypeSchema = z.enum(["NEW", "FOLLOW_UP", "ROUTINE_CHECKUP"]);
+export const dateOnlySchema = z.string().date();
+export const uuidSchema = z.string().uuid();
+
 export const createAppointmentSchema = z.object({
   doctorId: z.string().uuid(),
   departmentId: z.string().uuid(),
   startsAt: z.iso.datetime().transform((value) => new Date(value)),
-  estimatedMinutes: z.number().int().min(5).max(240).optional(),
-  visitType: z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]),
-  priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]).optional(),
+  visitType: patientVisitTypeSchema,
   reason: z.string().trim().max(1000).optional(),
   symptoms: z.string().trim().max(2000).optional(),
   documentIds: z.array(z.string().uuid()).max(3).optional(),
-});
+}).strict();
+
+export const appointmentPrioritySchema = z.object({
+  priority: z.enum(["ROUTINE", "URGENT", "EMERGENCY"]),
+}).strict();
 
 export type CreateAppointmentPayload = z.infer<typeof createAppointmentSchema>;
 
@@ -127,7 +134,7 @@ export const visitTypeDurationSchema = z.object({
 export const joinWaitlistSchema = z.object({
   doctorId: z.string().uuid(),
   departmentId: z.string().uuid(),
-  visitType: z.enum(["NEW", "FOLLOW_UP", "TELEHEALTH", "PROCEDURE", "ROUTINE_CHECKUP", "WALK_IN"]),
+  visitType: patientVisitTypeSchema,
   preferredDate: z.string().date(),
   reason: z.string().trim().max(500).optional(),
   currentAppointmentId: z.string().uuid().optional(),

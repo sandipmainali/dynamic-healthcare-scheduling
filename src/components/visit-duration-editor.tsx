@@ -14,9 +14,8 @@ const VISIT_TYPE_LABELS: Record<string, string> = {
 };
 
 /**
- * Reserved-slot duration editor: lets a doctor set the min/default/max minutes booked for each
- * visit type (e.g. New consultation 30-35 min, Follow-up 15-20 min). These bounds are enforced by
- * the booking engine, so patients can never book a slot shorter or longer than the reserved range.
+ * Lets doctors configure the base duration for each visit type. Age and priority policy
+ * adjustments are applied after these base bounds.
  */
 export function VisitDurationEditor() {
   const [durations, setDurations] = useState<Duration[]>([]);
@@ -81,9 +80,12 @@ export function VisitDurationEditor() {
       <p role="status" aria-live="polite" className="text-sm text-slate-600">
         {message}
       </p>
+      <p className="text-sm text-slate-600">
+        These are base durations. Patients aged 65 or older receive 15 additional minutes. Triage priority affects queue order and does not change reserved duration.
+      </p>
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
         <table className="w-full min-w-130 text-left text-sm">
-          <caption className="sr-only">Reserved slot durations by visit type</caption>
+          <caption className="sr-only">Base appointment durations by visit type</caption>
           <thead>
             <tr className="border-b border-(--line) text-slate-500">
               <th scope="col" className="px-4 py-3 font-medium">

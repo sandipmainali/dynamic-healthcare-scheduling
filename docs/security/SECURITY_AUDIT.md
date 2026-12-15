@@ -1,4 +1,27 @@
-# Security audit
+# Security findings and current disposition
+
+The findings below were first recorded on 17 October 2026 against branch `v1`, commit `6e518ac`. Their original descriptions are preserved as the historical baseline. The current dispositions were reviewed against the local working tree and deployment evidence on 14 December 2026. A source fix is not a closed security finding until its relevant regression and operational checks are recorded.
+
+This is an engineering assessment, not a penetration test, compliance certification, or legal determination. The original review did not exercise production identity, patient records, payment providers, or deployed settings. Current deployment evidence is stated separately where available.
+
+## Current disposition: SEC-F01 to SEC-F06
+
+| ID | Current disposition | Evidence and remaining closure work |
+| --- | --- | --- |
+| SEC-F01 | **Addressed in source; runtime evidence pending** | `requireUserContext` now applies the staff MFA policy. Re-run the protected-read matrix for each staff role, AAL state, and trusted-device state. |
+| SEC-F02 | **Addressed in source; regression evidence pending** | Check-in verifies doctor assignment; unrelated appointments return not-found. Exercise denial and receptionist/admin paths. |
+| SEC-F03 | **Addressed in patient booking schema/service; regression evidence pending** | Patient booking accepts only patient visit types and does not accept priority or duration. Duration is derived server-side; staff priority changes have a separate route. Check all booking and waitlist entry points. |
+| SEC-F04 | **Addressed in booking service; database-backed evidence pending** | Booking checks doctor status, active schedule/grid, blocks, and waitlist-offer eligibility under the doctor lock and serialized transaction. Run boundary and concurrent booking cases against the intended integrity SQL. |
+| SEC-F05 | **Owner- and payload-scoped in current source; regression evidence pending** | The booking route HMACs canonical booking fields and sorted document IDs with a server-only key; booking creation stores the fingerprint in the hold audit event and rejects a replay with a different fingerprint. A replay can reuse documents already attached to its own appointment. Add and run cross-patient, changed-payload, and same-payload/document replay cases before closure. |
+| SEC-F06 | **Browser Data API boundary applied and catalog-checked; role tests pending** | The [data access model](DATA_ACCESS_MODEL.md) records deny-by-default RLS and zero browser-role table/sequence grants across public tables in staging and production on 14 December, plus an anonymous production request returning HTTP 401. Authenticated-role direct-data tests and Supabase Advisor review remain. |
+
+### Current disposition: SEC-F09
+
+The payment reconciliation finding remains open, but the expired-hold race is addressed in current source: appointment row locking, wall-clock expiry checks, and a conditional EXPIRED transition prevent late payment from restoring the clinical booking. Isolated payment/expiry race evidence is still pending.
+
+The [project report](../PROJECT_STATUS_REPORT.md) provides a concise current summary. The table below records original finding wording at the October baseline; read it as historical context, not as an assertion that every item remains unchanged in source.
+
+## Original finding register (17 October 2026)
 
 Audit: 2026-10-17, v1 / 6e518ac. **Static source findings plus safe local checks; no exploit, penetration test, real identity/data/provider or deployed configuration inspection.** No compliance certification or HIPAA/GDPR/Nepal-specific legal determination is made.
 

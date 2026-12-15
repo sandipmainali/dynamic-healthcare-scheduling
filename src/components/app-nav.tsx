@@ -34,7 +34,7 @@ export function AppNav({ email, displayName, roles }: Props) {
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <Link href="/" className="inline-flex min-h-11 items-center font-semibold tracking-tight text-teal-800">
-          Himalaya Clinic
+          Himalayan Care Hospital
         </Link>
         <div className="flex items-center gap-2">
         <NotificationBell />

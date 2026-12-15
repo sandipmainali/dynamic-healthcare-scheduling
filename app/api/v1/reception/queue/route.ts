@@ -19,6 +19,7 @@ export async function GET(request: Request) {
         startsAt: row.startsAt.toISOString(),
         reference: row.publicReference,
         patientName: `${row.patient.givenName} ${row.patient.familyName}`,
+        priority: row.priority,
         medicalRecordNo: row.patient.medicalRecordNo,
         doctorName: row.doctor.user.displayName ?? "Doctor",
         departmentName: row.department.name,

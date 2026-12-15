@@ -17,7 +17,7 @@ export async function GET(request: Request) {
         ...(departmentId ? { departments: { some: { departmentId } } } : {}),
       },
       include: {
-        user: { select: { displayName: true, email: true } },
+        user: { select: { displayName: true } },
         departments: { include: { department: { select: { id: true, name: true, code: true } } } },
       },
       orderBy: { createdAt: "asc" },
@@ -29,8 +29,6 @@ export async function GET(request: Request) {
         .map((doctor) => ({
           id: doctor.id,
           name: doctor.user.displayName,
-          email: doctor.user.email,
-          licenseNo: doctor.licenseNo,
           specialization: doctor.specialization,
           photoUrl: doctor.photoUrl,
           experienceYears: doctor.experienceYears,

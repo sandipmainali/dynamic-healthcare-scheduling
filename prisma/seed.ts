@@ -31,8 +31,8 @@ const SEED_PASSWORD = process.env.SEED_PASSWORD ?? "SeedPassw0rd!";
 
 function nptOfficeHours() {
   return {
-    startLocalTime: new Date("1970-01-01T04:15:00Z"),
-    endLocalTime: new Date("1970-01-01T10:15:00Z"),
+    startLocalTime: new Date("1970-01-01T09:00:00Z"),
+    endLocalTime: new Date("1970-01-01T15:00:00Z"),
   };
 }
 
@@ -378,7 +378,6 @@ async function main() {
       modelVersion: "heuristic-v1",
       featureSchemaVersion: "features-v1",
       predictedMinutes: 25,
-      confidence: "0.8200",
       features: { visitType: "NEW", department: "CARD" },
     },
   });
@@ -392,16 +391,7 @@ async function main() {
     },
   });
 
-  console.log("Seed complete", {
-    password: SEED_PASSWORD,
-    accounts: {
-      patient: patientUser.email,
-      doctor: doctorUser.email,
-      dermatologist: secondDoctorUser.email,
-      receptionist: receptionUser.email,
-      admin: adminUser.email,
-    },
-  });
+  console.log("Seed complete. Fixture accounts created.");
 }
 
 main()

@@ -98,12 +98,12 @@ export function DoctorProfileForm({ profile }: { profile: DoctorProfile }) {
           <div className="h-24 bg-gradient-to-r from-violet-800 via-violet-600 to-indigo-500 sm:h-32" />
           <div className="relative px-5 pb-5 sm:px-8">
             <div className="-mt-10 flex flex-wrap items-end justify-between gap-4 sm:-mt-12"><div className="flex items-end gap-4"><DoctorPhotoUploader name={form.displayName} photoUrl={photoUrl} onChange={changePhoto} /><div className="pb-1"><p className="text-sm font-semibold text-violet-700">Professional profile</p><h1 id="doctor-profile-heading" className="text-2xl font-bold text-slate-950 sm:text-3xl">{form.displayName || "Doctor profile"}</h1><p className="mt-1 text-sm text-slate-600">{form.specialization || "Specialization not provided"} · {profile.email}</p></div></div><button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">Edit profile</button></div>
-            <div className="mt-6 grid gap-4 border-t border-slate-200 pt-5 sm:grid-cols-3"><div><p className="text-2xl font-bold text-violet-800">{completion}%</p><p className="text-xs text-slate-600">Profile complete</p></div><div><p className="text-2xl font-bold text-slate-900">{form.experienceYears || "—"}</p><p className="text-xs text-slate-600">Years of experience</p></div><div><p className="text-2xl font-bold text-slate-900">{form.defaultDurationMinutes} min</p><p className="text-xs text-slate-600">Default consultation</p></div></div>
+            <div className="mt-6 grid gap-4 border-t border-slate-200 pt-5 sm:grid-cols-3"><div><p className="text-2xl font-bold text-violet-800">{completion}%</p><p className="text-xs text-slate-600">Profile complete</p></div><div><p className="text-2xl font-bold text-slate-900">{form.experienceYears || "—"}</p><p className="text-xs text-slate-600">Years of experience</p></div><div><p className="text-2xl font-bold text-slate-900">{form.defaultDurationMinutes} min</p><p className="text-xs text-slate-600">Default new consultation</p></div></div>
           </div>
         </header>
         {status.message ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{status.message}</p> : null}
         <ProfileCard title="Identity & credentials" onEdit={() => setEditing(true)}><Summary label="Display name" value={value(form.displayName)} /><Summary label="Email address" value={profile.email} /><Summary label="Medical license / NMC number" value={value(form.licenseNo)} /><Summary label="Specialization" value={value(form.specialization)} /><Summary label="Education and qualifications" value={value(form.education)} /><Summary label="Experience" value={form.experienceYears ? `${form.experienceYears} years` : "Not provided"} /></ProfileCard>
-        <ProfileCard title="Practice preferences" onEdit={() => setEditing(true)}><Summary label="Consultation timezone" value={form.consultationTimezone} /><Summary label="Default consultation length" value={`${form.defaultDurationMinutes} minutes`} /><Summary label="Account status" value={profile.status} /></ProfileCard>
+        <ProfileCard title="Practice preferences" onEdit={() => setEditing(true)}><Summary label="Consultation timezone" value={form.consultationTimezone} /><Summary label="Default new consultation" value={`${form.defaultDurationMinutes} minutes`} /><Summary label="Account status" value={profile.status} /></ProfileCard>
       </div>
     );
   }
@@ -127,7 +127,7 @@ export function DoctorProfileForm({ profile }: { profile: DoctorProfile }) {
           <div className="mt-6 grid gap-4 border-t border-slate-200 pt-5 sm:grid-cols-3">
             <div><p className="text-2xl font-bold text-violet-800">{completion}%</p><p className="text-xs text-slate-600">Profile complete</p></div>
             <div><p className="text-2xl font-bold text-slate-900">{form.experienceYears || "—"}</p><p className="text-xs text-slate-600">Years of experience</p></div>
-            <div><p className="text-2xl font-bold text-slate-900">{form.defaultDurationMinutes} min</p><p className="text-xs text-slate-600">Default consultation</p></div>
+            <div><p className="text-2xl font-bold text-slate-900">{form.defaultDurationMinutes} min</p><p className="text-xs text-slate-600">Default new consultation</p></div>
           </div>
         </div>
       </header>
@@ -156,7 +156,7 @@ export function DoctorProfileForm({ profile }: { profile: DoctorProfile }) {
         </div>
         <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
           <Field label="Consultation timezone"><select className={ui.input} value={form.consultationTimezone} onChange={(e) => setForm({ ...form, consultationTimezone: e.target.value })}><option value="Asia/Kathmandu">Asia/Kathmandu (Nepal)</option><option value="Asia/Kolkata">Asia/Kolkata (India)</option><option value="UTC">UTC</option></select></Field>
-          <Field label="Default consultation length"><select className={ui.input} value={form.defaultDurationMinutes} onChange={(e) => setForm({ ...form, defaultDurationMinutes: e.target.value })}><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="25">25 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></Field>
+          <Field label="Default new consultation length"><select className={ui.input} value={form.defaultDurationMinutes} onChange={(e) => setForm({ ...form, defaultDurationMinutes: e.target.value })}><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="25">25 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></Field>
         </div>
       </section>
 

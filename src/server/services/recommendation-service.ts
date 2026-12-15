@@ -5,7 +5,13 @@ import { isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
 export class RecommendationService {
   constructor(private readonly db: PrismaClient) {}
 
-  async recommend(input: { departmentId?: string; date: string; visitType?: "NEW" | "FOLLOW_UP" | "TELEHEALTH" | "PROCEDURE" | "ROUTINE_CHECKUP" | "WALK_IN"; limit?: number }) {
+  async recommend(input: {
+    departmentId?: string;
+    date: string;
+    visitType?: "NEW" | "FOLLOW_UP" | "TELEHEALTH" | "PROCEDURE" | "ROUTINE_CHECKUP" | "WALK_IN";
+    limit?: number;
+    patientDateOfBirth?: Date | null;
+  }) {
     const doctors = (
       await this.db.doctor.findMany({
         where: {
@@ -19,7 +25,9 @@ export class RecommendationService {
     const visitType = input.visitType ?? "NEW";
     const recommendations = [];
     for (const doctor of doctors) {
-      const slots = await availability.listSlots(doctor.id, input.date, visitType);
+      const slots = await availability.listSlots(doctor.id, input.date, visitType, {
+        patientDateOfBirth: input.patientDateOfBirth,
+      });
       const primary = doctor.departments.find((row) => row.isPrimary)?.department ?? doctor.departments[0]?.department;
       for (const slot of slots.slice(0, 3)) {
         recommendations.push({

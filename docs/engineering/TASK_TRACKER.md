@@ -1,6 +1,6 @@
 # Engineering task tracker
 
-Baseline: 2026-10-17, `v1` / `6e518ac`. Canonical current tracker; legacy `docs/tracking` identifiers are historical and may collide by bare ID. [Statuses](IMPLEMENTATION_STATUS.md) · [verification](../testing/TEST_COVERAGE.md) · [roadmap](PENDING_WORK.md).
+Baseline: 2026-10-17, `v1` / `6e518ac`. Current-source dispositions for APT-001–003, RBAC-001/002, and DB-002 were refreshed on 14 December 2026; other task rows may still describe the October baseline and need owner review before release planning. Legacy `docs/tracking` identifiers are historical and may collide by bare ID. [Statuses](IMPLEMENTATION_STATUS.md) · [verification](../testing/TEST_COVERAGE.md) · [roadmap](PENDING_WORK.md).
 
 Priorities: **P0** critical security/patient-data/booking/financial integrity; **P1** core workflow/correctness; **P2** maintainability/performance/accessibility/quality; **P3** optional enhancement/decision. Priority is independent of status. BLOCKED means an unavailable documented dependency. No owner/estimate is invented.
 
@@ -12,9 +12,9 @@ Priorities: **P0** critical security/patient-data/booking/financial integrity; *
 | [AUTH-002](#auth-002) | Authentication | Make both staff invitation paths recoverable and idempotent | IN PROGRESS | P0 | [src/server/services/invitation-service.ts](../../src/server/services/invitation-service.ts); [src/server/services/admin-doctor-service.ts](../../src/server/services/admin-doctor-service.ts); [app/api/v1/admin/doctors/route.ts](../../app/api/v1/admin/doctors/route.ts); [app/api/v1/invitations/accept/route.ts](../../app/api/v1/invitations/accept/route.ts) | Static review; no provider/database failure tests | DB-001 |
 | [AUTH-003](#auth-003) | Authentication | Make first-superadmin bootstrap atomic and audited | IN PROGRESS | P0 | [app/api/v1/bootstrap/route.ts](../../app/api/v1/bootstrap/route.ts) | Source check only | DB-001 |
 | [AUTH-004](#auth-004) | Authentication | Enforce trusted-device revocation after password/security changes | IN PROGRESS | P0 | [app/reset-password/page.tsx](../../app/reset-password/page.tsx); [src/server/auth/trusted-device.ts](../../src/server/auth/trusted-device.ts); [app/api/v1/auth/trusted-device/route.ts](../../app/api/v1/auth/trusted-device/route.ts) | MFA/token helper tests pass; lifecycle untested | AUTH-001; RBAC-001 |
-| [RBAC-001](#rbac-001) | Authorization | Apply staff MFA to every sensitive staff read and write | IN PROGRESS | P0 | [src/server/auth/require-user.ts](../../src/server/auth/require-user.ts); [app/api/v1/documents/[documentId]/view/route.ts](../../app/api/v1/documents/[documentId]/view/route.ts); [app/api/v1/appointments/[appointmentId]/route.ts](../../app/api/v1/appointments/[appointmentId]/route.ts); [app/(clinic)/appointments/[appointmentId]/page.tsx](../../app/(clinic)/appointments/[appointmentId]/page.tsx) | Source-confirmed missing guard; no exploit/runtime executed | AUTH-001 |
-| [RBAC-002](#rbac-002) | Authorization | Restrict doctor check-in to assigned appointments | IN PROGRESS | P0 | [app/api/v1/appointments/[appointmentId]/check-in/route.ts](../../app/api/v1/appointments/[appointmentId]/check-in/route.ts) | Source-confirmed missing assignment check | RBAC-001 |
-| [RBAC-003](#rbac-003) | Authorization | Complete activation and role/invitation governance | IN PROGRESS | P0 | [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts); [app/api/v1/admin/invitations/[id]/route.ts](../../app/api/v1/admin/invitations/[id]/route.ts); [src/server/services/invitation-service.ts](../../src/server/services/invitation-service.ts); [supabase/migrations/20260904080626_auth_profiles_rls.sql](../../supabase/migrations/20260904080626_auth_profiles_rls.sql) | Static review only | AUTH-002; DB-002 |
+| [RBAC-001](#rbac-001) | Authorization | Apply staff MFA to every sensitive staff read and write | IN PROGRESS | P0 | [src/server/auth/require-user.ts](../../src/server/auth/require-user.ts); [app/api/v1/documents/[documentId]/view/route.ts](../../app/api/v1/documents/[documentId]/view/route.ts); [app/api/v1/appointments/[appointmentId]/route.ts](../../app/api/v1/appointments/[appointmentId]/route.ts); [app/(clinic)/appointments/[appointmentId]/page.tsx](../../app/(clinic)/appointments/[appointmentId]/page.tsx) | Central staff MFA check is present; role/AAL route regression cases remain | AUTH-001 |
+| [RBAC-002](#rbac-002) | Authorization | Restrict doctor check-in to assigned appointments | IN PROGRESS | P0 | [app/api/v1/appointments/[appointmentId]/check-in/route.ts](../../app/api/v1/appointments/[appointmentId]/check-in/route.ts) | Assignment check is present; denial/reception/admin regression cases remain | RBAC-001 |
+| [RBAC-003](#rbac-003) | Authorization | Complete activation and role/invitation governance | IN PROGRESS | P0 | [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts); [app/api/v1/admin/invitations/[id]/route.ts](../../app/api/v1/admin/invitations/[id]/route.ts); [src/server/services/invitation-service.ts](../../src/server/services/invitation-service.ts); [server-only access migration](../../supabase/migrations/20261214000000_server_only_public_data_access.sql) | Static review only | AUTH-002; DB-002 |
 | [PAT-001](#pat-001) | Patient | Verify profile completion and data update semantics | IN PROGRESS | P1 | [app/api/v1/me/route.ts](../../app/api/v1/me/route.ts); [src/server/validation/appointment.ts](../../src/server/validation/appointment.ts); [src/components/patient-details-form.tsx](../../src/components/patient-details-form.tsx) | Seven profile/booking validation tests pass; no persistence test | AUTH-001 |
 | [PAT-002](#pat-002) | Patient | Validate appointment browsing and safe self-rescheduling | IN PROGRESS | P1 | [src/server/services/patient-appointment-list.ts](../../src/server/services/patient-appointment-list.ts); [src/components/appointments-browser.tsx](../../src/components/appointments-browser.tsx); [src/components/appointment-actions.tsx](../../src/components/appointment-actions.tsx); [src/server/services/doctor-status-service.ts](../../src/server/services/doctor-status-service.ts) | Static review; browser/API checks NOT EXECUTED | APT-001; SCH-003 |
 | [PAT-003](#pat-003) | Patient | Make medical document upload/attachment/access reliable | IN PROGRESS | P0 | [src/server/services/medical-document-service.ts](../../src/server/services/medical-document-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts); [app/api/v1/me/documents/route.ts](../../app/api/v1/me/documents/route.ts) | Image-signature helper tests only; storage/ownership tests absent | RBAC-001; DB-002; APT-003 |
@@ -24,18 +24,18 @@ Priorities: **P0** critical security/patient-data/booking/financial integrity; *
 | [DOC-004](#doc-004) | Doctor | Verify clinical note isolation and retain amendment history | IN PROGRESS | P0 | [src/server/services/consultation-note-service.ts](../../src/server/services/consultation-note-service.ts); [app/api/v1/me/doctor/appointments/[appointmentId]/note/route.ts](../../app/api/v1/me/doctor/appointments/[appointmentId]/note/route.ts); [app/(clinic)/consultations/page.tsx](../../app/(clinic)/consultations/page.tsx) | No clinical-note/authorization tests | RBAC-001; DB-002; DB-003 |
 | [ADM-001](#adm-001) | Administration | Verify department/fee/dashboard operations and oversight scope | IMPLEMENTED — UNVERIFIED | P1 | [app/admin/page.tsx](../../app/admin/page.tsx); [app/api/v1/admin/departments/route.ts](../../app/api/v1/admin/departments/route.ts); [app/api/v1/admin/fees/route.ts](../../app/api/v1/admin/fees/route.ts); [src/server/services/fee-service.ts](../../src/server/services/fee-service.ts) | No admin/fee tests | RBAC-003; DB-001 |
 | [ADM-002](#adm-002) | Administration | Make doctor offboarding and reactivation consistent | IN PROGRESS | P0 | [src/server/services/admin-doctor-service.ts](../../src/server/services/admin-doctor-service.ts); [app/api/v1/admin/doctors/[doctorId]/route.ts](../../app/api/v1/admin/doctors/[doctorId]/route.ts); [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts) | Static review only | AUTH-004; PAY-001; DOC-002 |
-| [APT-001](#apt-001) | Appointments | Enforce canonical slot eligibility inside booking transaction | IN PROGRESS | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts) | Confirmed source gap; integration suite NOT EXECUTED | DB-001 |
-| [APT-002](#apt-002) | Appointments | Keep clinical priority and duration under server authority | IN PROGRESS | P0 | [src/server/validation/appointment.ts](../../src/server/validation/appointment.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/waitlist-service.ts](../../src/server/services/waitlist-service.ts) | Schema explicitly accepts patient priority/estimatedMinutes/WALK_IN | APT-001 |
-| [APT-003](#apt-003) | Appointments | Scope booking idempotency to actor and request content | IN PROGRESS | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts) | Global requestId replay found; no replay tests | DB-001 |
-| [APT-004](#apt-004) | Appointments | Make hold expiry and paid confirmation agree | IN PROGRESS | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/payment-service.ts](../../src/server/services/payment-service.ts); [app/api/v1/jobs/expire-holds/route.ts](../../app/api/v1/jobs/expire-holds/route.ts); [prisma/sql/postgres_integrity.sql](../../prisma/sql/postgres_integrity.sql) | Source review; no clock/race integration tests | PAY-002; DB-001 |
-| [SCH-001](#sch-001) | Scheduling | Verify duration heuristic against booking and calendar policy | IMPLEMENTED — UNVERIFIED | P1 | [src/server/services/duration-estimator.ts](../../src/server/services/duration-estimator.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts) | Two estimator/priority assertions pass; cross-workflow tests absent | APT-002 |
+| [APT-001](#apt-001) | Appointments | Enforce canonical slot eligibility inside booking transaction | IN PROGRESS | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts) | Schedule/grid/status/offer checks are present; database boundary and concurrency cases remain | DB-001 |
+| [APT-002](#apt-002) | Appointments | Keep clinical priority and duration under server authority | IMPLEMENTED - UNVERIFIED | P0 | [src/server/validation/appointment.ts](../../src/server/validation/appointment.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/components/appointment-priority-select.tsx](../../src/components/appointment-priority-select.tsx) | 12 focused unit tests pass; strict schema, schedule validation, shared duration resolver, and staff priority route reviewed; DB-backed concurrency/auth tests remain | APT-001 |
+| [APT-003](#apt-003) | Appointments | Scope booking idempotency to actor and request content | IN PROGRESS | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts); [src/server/services/medical-document-service.ts](../../src/server/services/medical-document-service.ts) | Owner and payload HMAC checks are present; replay regression cases remain | DB-001 |
+| [APT-004](#apt-004) | Appointments | Make hold expiry and paid confirmation agree | IMPLEMENTED - UNVERIFIED | P0 | [src/server/services/hold-expiration-service.ts](../../src/server/services/hold-expiration-service.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [app/api/v1/jobs/expire-holds/route.ts](../../app/api/v1/jobs/expire-holds/route.ts) | Conditional release, wall-clock settlement guard, and focused unit tests pass; database race test remains | PAY-002; DB-001 |
+| [SCH-001](#sch-001) | Scheduling | Use one server-derived duration policy for availability and booking | IMPLEMENTED - UNVERIFIED | P1 | [src/server/services/duration-estimator.ts](../../src/server/services/duration-estimator.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts) | Shared-resolution unit test passes; live database boundary and concurrency cases remain | APT-002 |
 | [SCH-002](#sch-002) | Scheduling | Define and implement no-show and delay/ETA updates | NOT STARTED | P2 | [prisma/schema.prisma](../../prisma/schema.prisma); [src/server/services/reception-service.ts](../../src/server/services/reception-service.ts); [src/lib/queue.ts](../../src/lib/queue.ts) | Search found enum/display fields but no no-show writer or ETA recomputation worker | DB-003; NOTIF-002 |
 | [SCH-003](#sch-003) | Scheduling | Make transfers/reschedules atomic, scoped and consent-preserving | IN PROGRESS | P0 | [src/server/services/doctor-status-service.ts](../../src/server/services/doctor-status-service.ts); [app/api/v1/appointments/[appointmentId]/transfer/route.ts](../../app/api/v1/appointments/[appointmentId]/transfer/route.ts) | Source-confirmed missing expiry/path binding and separate writes | APT-001; PAY-001; DB-003 |
 | [SCH-004](#sch-004) | Scheduling | Evaluate learned prediction only after reliable clinical data exists | NOT STARTED | P3 | [src/server/services/duration-estimator.ts](../../src/server/services/duration-estimator.ts); [prisma/schema.prisma](../../prisma/schema.prisma) | No model artifact/load/inference service found | SCH-001; DOC-004; SEC-003 |
 | [WAIT-001](#wait-001) | Waitlist | Serialize promotion and acceptance with booking reservations | IN PROGRESS | P0 | [src/server/services/waitlist-service.ts](../../src/server/services/waitlist-service.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts) | Static review; no waitlist tests | APT-001; APT-003; DB-003 |
 | [WAIT-002](#wait-002) | Waitlist | Define eligibility, aging and clinic-date consistency | IN PROGRESS | P1 | [src/server/services/waitlist-service.ts](../../src/server/services/waitlist-service.ts); [app/api/v1/appointments/[appointmentId]/cancel/route.ts](../../app/api/v1/appointments/[appointmentId]/cancel/route.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts) | Source review only | WAIT-001; APT-002 |
-| [DB-001](#db-001) | Database | Verify clean migrations and supplemental integrity installation | IMPLEMENTED — UNVERIFIED | P0 | [prisma/migrations](../../prisma/migrations); [prisma/sql/postgres_integrity.sql](../../prisma/sql/postgres_integrity.sql); [prisma/apply-integrity.ts](../../prisma/apply-integrity.ts); [prisma/apply-supabase.ts](../../prisma/apply-supabase.ts) | prisma validate passed; replay/drift NOT EXECUTED | None |
-| [DB-002](#db-002) | Database | Close RLS/grant gaps and test direct-data access | IN PROGRESS | P0 | [supabase/migrations/20260904080626_auth_profiles_rls.sql](../../supabase/migrations/20260904080626_auth_profiles_rls.sql); [prisma/migrations/20261007000000_trusted_devices_site_settings/migration.sql](../../prisma/migrations/20261007000000_trusted_devices_site_settings/migration.sql); [prisma/schema.prisma](../../prisma/schema.prisma) | No direct-data policy tests; deployment/grants unknown | DB-001 |
+| [DB-001](#db-001) | Database | Verify clean migrations and supplemental integrity installation | IMPLEMENTED - UNVERIFIED | P0 | [prisma/migrations](../../prisma/migrations); [prisma/sql/postgres_integrity.sql](../../prisma/sql/postgres_integrity.sql); [prisma/apply-integrity.ts](../../prisma/apply-integrity.ts); [prisma/apply-supabase.ts](../../prisma/apply-supabase.ts) | Schema validation passes; migration replay and overlap constraint catalog checks pending | None |
+| [DB-002](#db-002) | Database | Close RLS/grant gaps and test direct-data access | IN PROGRESS | P0 | [server-only access migration](../../supabase/migrations/20261214000000_server_only_public_data_access.sql); [prisma/schema.prisma](../../prisma/schema.prisma) | Deployment catalog checks and anonymous denial are recorded; authenticated-role direct-data tests remain | DB-001 |
 | [DB-003](#db-003) | Database | Centralize guarded state changes and concurrency recovery | NEEDS REFACTOR | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/reception-service.ts](../../src/server/services/reception-service.ts); [src/server/services/doctor-status-service.ts](../../src/server/services/doctor-status-service.ts); [app/api/v1/appointments/[appointmentId]/check-in/route.ts](../../app/api/v1/appointments/[appointmentId]/check-in/route.ts) | No executed transaction/race checks | DB-001 |
 | [PAY-001](#pay-001) | Payments | Process refunds through provider-confirmed accounting | IN PROGRESS | P0 | [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/doctor-status-service.ts](../../src/server/services/doctor-status-service.ts); [src/server/services/admin-doctor-service.ts](../../src/server/services/admin-doctor-service.ts); [src/lib/refund-policy.ts](../../src/lib/refund-policy.ts) | No refund provider implementation/tests | PAY-002 |
 | [PAY-002](#pay-002) | Payments | Make checkout and settlement concurrency-safe and recoverable | IN PROGRESS | P0 | [src/server/services/payment-service.ts](../../src/server/services/payment-service.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [tests/unit/payment-service.test.ts](../../tests/unit/payment-service.test.ts) | Six mocked Stripe tests pass; provider/DB races untested | DB-001; DB-003 |
@@ -48,7 +48,7 @@ Priorities: **P0** critical security/patient-data/booking/financial integrity; *
 | [SEC-003](#sec-003) | Security | Approve retention, privacy claims and clinical data handling | NOT STARTED | P0 | [app/privacy/page.tsx](../../app/privacy/page.tsx); [app/terms/page.tsx](../../app/terms/page.tsx); [prisma/schema.prisma](../../prisma/schema.prisma); [src/server/services/medical-document-service.ts](../../src/server/services/medical-document-service.ts) | No legal/retention/encryption deployment assessment | DB-002; DOC-004 |
 | [SEC-004](#sec-004) | Security | Normalize request validation, bounds and errors | IN PROGRESS | P1 | [app/api/v1/recommendations/route.ts](../../app/api/v1/recommendations/route.ts); [app/api/v1/doctors/[doctorId]/availability/route.ts](../../app/api/v1/doctors/[doctorId]/availability/route.ts); [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts); [src/server/http.ts](../../src/server/http.ts) | Schema helper tests pass; route parsing tests absent | None |
 | [TEST-001](#test-001) | Testing | Run existing safe local quality checks | COMPLETED | P2 | [package.json](../../package.json); [vitest.config.ts](../../vitest.config.ts); [tests/unit](../../tests/unit); [docs/testing/TEST_COVERAGE.md](../../docs/testing/TEST_COVERAGE.md) | 2026-10-17 lint/typecheck/schema valid; 10 files, 58 unit tests passed | None |
-| [TEST-002](#test-002) | Testing | Create isolated migration/invariant/concurrency verification | IN PROGRESS | P0 | [tests/integration/booking-service.test.ts](../../tests/integration/booking-service.test.ts); [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [prisma/seed.ts](../../prisma/seed.ts) | Existing 4-case suite NOT EXECUTED (DB writes/deletes) | DB-001; APT-001; PAY-002; WAIT-001 |
+| [TEST-002](#test-002) | Testing | Create isolated migration/invariant/concurrency verification | IN PROGRESS | P0 | [tests/integration/booking-service.test.ts](../../tests/integration/booking-service.test.ts); [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [prisma/seed.ts](../../prisma/seed.ts) | Seven-case booking DB suite passes in CI; expiry/payment/waitlist race and RLS tests remain | DB-001; APT-001; PAY-002; WAIT-001 |
 | [TEST-003](#test-003) | Testing | Add route authorization and browser workflow regression | NOT STARTED | P0 | [tests](../../tests); [scripts/api-smoke.ts](../../scripts/api-smoke.ts); [app/api/v1](../../app/api/v1) | No route authorization/E2E/component framework found | RBAC-001; RBAC-002; AUTH-001; TEST-002 |
 | [TEST-004](#test-004) | Testing | Validate accessibility and responsive role workflows | IMPLEMENTED — UNVERIFIED | P2 | [src/components/modal.tsx](../../src/components/modal.tsx); [src/components/auth/fields.tsx](../../src/components/auth/fields.tsx); [src/components/portal-shell.tsx](../../src/components/portal-shell.tsx); [app/reset-password/page.tsx](../../app/reset-password/page.tsx) | No automated/manual browser accessibility checks | AUTH-001; PAT-002; DOC-001 |
 | [PERF-001](#perf-001) | Performance | Bound queries, batches and pool usage | NEEDS REFACTOR | P2 | [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [src/server/services/recommendation-service.ts](../../src/server/services/recommendation-service.ts); [src/server/services/outbox-service.ts](../../src/server/services/outbox-service.ts); [app/api/v1/me/doctor/schedule-blocks/route.ts](../../app/api/v1/me/doctor/schedule-blocks/route.ts); [src/server/db.ts](../../src/server/db.ts) | No benchmarks/load tests | SEC-004; DB-001 |
@@ -157,10 +157,10 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Apply staff MFA to every sensitive staff read and write.  
-**Current implementation:** Doctor/role guards enforce MFA; generic user guards do not.  
+**Current implementation:** Generic protected-user context applies the staff MFA policy; patient-only flows remain outside staff step-up.
 **Evidence:** [src/server/auth/require-user.ts](../../src/server/auth/require-user.ts); [app/api/v1/documents/[documentId]/view/route.ts](../../app/api/v1/documents/[documentId]/view/route.ts); [app/api/v1/appointments/[appointmentId]/route.ts](../../app/api/v1/appointments/[appointmentId]/route.ts); [app/(clinic)/appointments/[appointmentId]/page.tsx](../../app/(clinic)/appointments/[appointmentId]/page.tsx).  
-**Verification:** Source-confirmed missing guard; no exploit/runtime executed.  
-**Missing functionality / limits:** Assigned doctors/staff can use generic sensitive reads without staff MFA.
+**Verification:** Source change is present; role/AAL route regression cases have not been executed.
+**Missing functionality / limits:** Runtime behavior and coverage of every page/API path remain to be verified.
 
 **Acceptance criteria:**
 
@@ -170,7 +170,7 @@ Acceptance requires the listed behavior and linked verification; source code alo
 
 **Dependencies:** AUTH-001.  
 **Risk:** Second-factor policy bypass for patient information.  
-**Recommended implementation:** Centralize staff step-up in a context/policy shared by pages and APIs.
+**Recommended implementation:** Retain central staff step-up and execute the authorization matrix across pages and APIs.
 
 <a id="rbac-002"></a>
 
@@ -179,10 +179,10 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Restrict doctor check-in to assigned appointments.  
-**Current implementation:** Role guard permits DOCTOR, reception and admins.  
+**Current implementation:** Role guard permits DOCTOR, reception and admins; doctor check-in additionally verifies appointment assignment.
 **Evidence:** [app/api/v1/appointments/[appointmentId]/check-in/route.ts](../../app/api/v1/appointments/[appointmentId]/check-in/route.ts).  
-**Verification:** Source-confirmed missing assignment check.  
-**Missing functionality / limits:** Any doctor role can submit another doctor's appointment ID.
+**Verification:** Assignment check is present in source; role-specific regression cases have not been executed.
+**Missing functionality / limits:** Confirm denial creates no queue, history, or audit mutation and that receptionist/admin paths continue to work.
 
 **Acceptance criteria:**
 
@@ -202,7 +202,7 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Priority:** P0  
 **Description:** Complete activation and role/invitation governance.  
 **Current implementation:** Create-admin/superadmin invitations require superadmin; target superadmin status has a guard.  
-**Evidence:** [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts); [app/api/v1/admin/invitations/[id]/route.ts](../../app/api/v1/admin/invitations/[id]/route.ts); [src/server/services/invitation-service.ts](../../src/server/services/invitation-service.ts); [supabase/migrations/20260904080626_auth_profiles_rls.sql](../../supabase/migrations/20260904080626_auth_profiles_rls.sql).  
+**Evidence:** [app/api/v1/admin/staff/[userId]/status/route.ts](../../app/api/v1/admin/staff/[userId]/status/route.ts); [app/api/v1/admin/invitations/[id]/route.ts](../../app/api/v1/admin/invitations/[id]/route.ts); [src/server/services/invitation-service.ts](../../src/server/services/invitation-service.ts); [server-only access migration](../../supabase/migrations/20261214000000_server_only_public_data_access.sql).
 **Verification:** Static review only.  
 **Missing functionality / limits:** Activation checks profile but not target MFA; resend/revoke lacks target-role policy; RLS scheduler helper lacks active/MFA checks.
 
@@ -425,10 +425,10 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Enforce canonical slot eligibility inside booking transaction.  
-**Current implementation:** Create checks future time, doctor membership, blocks, fee and same-day booking under doctor lock.  
+**Current implementation:** Create checks future time, doctor membership/status, availability hours/grid, blocks, offered-slot eligibility, fee, and same-day booking under doctor lock.
 **Evidence:** [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts).  
-**Verification:** Confirmed source gap; integration suite NOT EXECUTED.  
-**Missing functionality / limits:** No working hours/grid/end-window validation, active user/department checks, or waitlist-offer exclusion at insertion.
+**Verification:** Source changes are present; database-backed boundary and concurrency cases have not been executed.
+**Missing functionality / limits:** Confirm integrity SQL is installed and verify schedule edges, time zones, concurrent requests, and waitlist offer exclusivity.
 
 **Acceptance criteria:**
 
@@ -437,29 +437,29 @@ Acceptance requires the listed behavior and linked verification; source code alo
 
 **Dependencies:** DB-001.  
 **Risk:** Invalid clinical bookings and bypass of held offers.  
-**Recommended implementation:** Use one authoritative interval eligibility check under shared doctor lock.
+**Recommended implementation:** Retain the server-side eligibility checks under the shared doctor lock and verify them against the database constraints.
 
 <a id="apt-002"></a>
 
-### APT-002 — Keep clinical priority and duration under server authority
+### APT-002 - Keep clinical priority and duration under server authority
 
-**Status:** IN PROGRESS  
-**Priority:** P0  
-**Description:** Keep clinical priority and duration under server authority.  
-**Current implementation:** Patients' request values flow into booking/queue and waitlist scoring.  
-**Evidence:** [src/server/validation/appointment.ts](../../src/server/validation/appointment.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/waitlist-service.ts](../../src/server/services/waitlist-service.ts).  
-**Verification:** Schema explicitly accepts patient priority/estimatedMinutes/WALK_IN.  
-**Missing functionality / limits:** Patients can self-select EMERGENCY/URGENT, WALK_IN and duration outside visit bounds (within 5–240).
+**Status:** IMPLEMENTED - UNVERIFIED
+**Priority:** P0
+**Description:** Keep clinical priority and duration under server authority.
+**Current implementation:** Patient create input rejects duration and priority. Booking derives duration server-side; availability and booking call the same resolver. Booking checks the full interval against active clinician schedule rules. Authorized doctors and receptionists can assign ROUTINE, URGENT, or EMERGENCY through the audited priority route. Priority changes queue order only.
+**Evidence:** [src/server/validation/appointment.ts](../../src/server/validation/appointment.ts); [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/availability-service.ts](../../src/server/services/availability-service.ts); [priority route](../../app/api/v1/appointments/[appointmentId]/priority/route.ts); [focused tests](../../tests/unit/appointment-booking-rules.test.ts).
+**Verification:** 12 focused unit tests and TypeScript typecheck pass. The schedule helper rejects a 02:00 slot outside a 09:00 to 17:00 rule; database-backed booking transaction and role-route tests remain.
+**Missing functionality / limits:** Verify schedule changes and concurrent bookings against an isolated database; verify staff route authorization at runtime.
 
 **Acceptance criteria:**
 
-- [ ] Patient JSON cannot raise acuity, create staff-only walk-in or shorten reserved visit.
-- [ ] Staff triage is permissioned/audited.
-- [ ] Booked duration equals accepted slot policy.
+- [x] Patient JSON cannot set clinical priority or duration, or submit staff-only visit types.
+- [x] Staff triage is permissioned and audited in source; runtime role tests remain.
+- [x] Availability and booking share server-derived duration; full interval is checked against the active schedule.
 
 **Dependencies:** APT-001.  
 **Risk:** Queue/fairness abuse and clinically insufficient reservations.  
-**Recommended implementation:** Separate patient and staff schemas; derive routine priority/duration server-side.
+**Recommended follow-up:** Add isolated database and authorization-route tests before release.
 
 <a id="apt-003"></a>
 
@@ -468,42 +468,42 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Scope booking idempotency to actor and request content.  
-**Current implementation:** Unique requestId returns prior appointment before doctor/patient checks.  
+**Current implementation:** Booking replay is scoped to the patient and an HMAC fingerprint of canonical booking fields and sorted document IDs. The fingerprint is recorded with the hold audit event; mismatched replay returns conflict. Same-payload retries may reuse documents attached to that appointment.
 **Evidence:** [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [app/api/v1/appointments/route.ts](../../app/api/v1/appointments/route.ts).  
-**Verification:** Global requestId replay found; no replay tests.  
-**Missing functionality / limits:** Replay is not bound to patient/payload; same-key concurrent errors not normalized; document attachment follows replay.
+**Verification:** Implementation is present in the current working tree; no replay regression cases have been executed.
+**Missing functionality / limits:** Same-key concurrent outcomes and document-replay behavior still need regression coverage. `Idempotency-Key` is an application request key; it is not a cryptographic authorization token.
 
 **Acceptance criteria:**
 
-- [ ] Same patient/same payload returns same result.
-- [ ] Different patient or payload returns conflict without disclosure/side effects.
-- [ ] Parallel same-key requests converge.
+- [ ] Same patient/same payload, including document IDs, returns the same result.
+- [ ] Different patient or payload returns conflict without disclosure or mutation.
+- [ ] Parallel same-key requests converge and preserve one booking and one attachment set.
 
 **Dependencies:** DB-001.  
 **Risk:** Cross-patient replay disclosure when a key is known, and duplicate side effects.  
-**Recommended implementation:** Persist actor and canonical request hash; verify scope before replay and attachment.
+**Recommended follow-up:** Run the isolated settlement/expiry race cases and verify the scheduled cleanup from a live workflow run.
 
 <a id="apt-004"></a>
 
-### APT-004 — Make hold expiry and paid confirmation agree
+### APT-004 - Make hold expiry and paid confirmation agree
 
-**Status:** IN PROGRESS  
+**Status:** IMPLEMENTED - UNVERIFIED
 **Priority:** P0  
 **Description:** Make hold expiry and paid confirmation agree.  
-**Current implementation:** Expiry handles HELD/PENDING_PAYMENT; late settlement of already closed visit records PAID separately.  
+**Current implementation:** Timed-out HELD/PENDING_PAYMENT rows are conditionally changed to EXPIRED with status history. Availability and booking both invoke the bounded expiry sweep; payment settlement checks the hold clock under the appointment lock and cannot resurrect an expired hold.
 **Evidence:** [src/server/services/booking-service.ts](../../src/server/services/booking-service.ts); [src/server/services/payment-service.ts](../../src/server/services/payment-service.ts); [app/api/v1/jobs/expire-holds/route.ts](../../app/api/v1/jobs/expire-holds/route.ts); [prisma/sql/postgres_integrity.sql](../../prisma/sql/postgres_integrity.sql).  
-**Verification:** Source review; no clock/race integration tests.  
-**Missing functionality / limits:** Settlement can confirm expired-time but unswept holds; direct HELD→CONFIRMED branch conflicts with SQL trigger; cleanup depends on scheduler.
+**Verification:** Hold expiration and 409 conflict classification have focused unit coverage. Payment/expiry race behavior still requires isolated DB tests.
+**Missing functionality / limits:** The late-payment path retains the financial settlement for reconciliation and leaves the appointment EXPIRED. Verify webhook/expiry interleavings and reconciliation delivery against an isolated database.
 
 **Acceptance criteria:**
 
-- [ ] At/after TTL no clinical resurrection.
-- [ ] Settle financial fact/reconciliation.
-- [ ] Test webhook/expiry races and legal transitions with integrity SQL installed.
+- [x] Expired holds are conditionally released and late settlement cannot restore the appointment.
+- [x] A late payment is recorded as PAID and audited separately from the expired appointment.
+- [ ] Verify webhook/expiry races against an isolated database with the integrity migration installed.
 
 **Dependencies:** PAY-002; DB-001.  
 **Risk:** Reservation beyond TTL, inconsistent payment/appointment state.  
-**Recommended implementation:** Lock appointment/payment state and check clock within transaction; use explicit transition rules.
+**Recommended follow-up:** Run the isolated settlement/expiry race cases and verify the scheduled cleanup from a live workflow run.
 
 <a id="sch-001"></a>
 
@@ -644,14 +644,14 @@ Acceptance requires the listed behavior and linked verification; source code alo
 
 <a id="db-001"></a>
 
-### DB-001 — Verify clean migrations and supplemental integrity installation
+### DB-001 - Verify clean migrations and supplemental integrity installation
 
 **Status:** IMPLEMENTED — UNVERIFIED  
 **Priority:** P0  
 **Description:** Verify clean migrations and supplemental integrity installation.  
-**Current implementation:** 13 Prisma migrations, separate integrity SQL, three Supabase SQL files.  
+**Current implementation:** 17 Prisma migrations, supplemental integrity SQL, and three Supabase SQL files. The newest migration installs the active doctor-overlap exclusion constraint during normal Prisma deployment; it is pending deployment.
 **Evidence:** [prisma/migrations](../../prisma/migrations); [prisma/sql/postgres_integrity.sql](../../prisma/sql/postgres_integrity.sql); [prisma/apply-integrity.ts](../../prisma/apply-integrity.ts); [prisma/apply-supabase.ts](../../prisma/apply-supabase.ts).  
-**Verification:** prisma validate passed; replay/drift NOT EXECUTED.  
+**Verification:** Prisma schema validation passes. The focused overlap classifier and service tests pass; migration replay, constraint catalog check, and PostgreSQL concurrency remain pending.
 **Missing functionality / limits:** Index cleanup appears to remove a Prisma-declared index; retained legacy unique index; required transfer department has no backfill; live schema unknown.
 
 **Acceptance criteria:**
@@ -672,21 +672,21 @@ Acceptance requires the listed behavior and linked verification; source code alo
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Close RLS/grant gaps and test direct-data access.  
-**Current implementation:** Nine tables enabled by Supabase SQL; trusted_devices/site_settings enabled separately.  
-**Evidence:** [supabase/migrations/20260904080626_auth_profiles_rls.sql](../../supabase/migrations/20260904080626_auth_profiles_rls.sql); [prisma/migrations/20261007000000_trusted_devices_site_settings/migration.sql](../../prisma/migrations/20261007000000_trusted_devices_site_settings/migration.sql); [prisma/schema.prisma](../../prisma/schema.prisma).  
-**Verification:** No direct-data policy tests; deployment/grants unknown.  
-**Missing functionality / limits:** Clinical notes/documents/audit/roles/invites/outbox and other tables lack explicit repository RLS coverage; scheduler helper ignores status/MFA; self patient update not column-restricted.
+**Current implementation:** A Supabase migration enables RLS and installs a restrictive deny policy on every current `public` table, and revokes browser-role table, sequence, and function grants.
+**Evidence:** [server-only access migration](../../supabase/migrations/20261214000000_server_only_public_data_access.sql); [prisma/schema.prisma](../../prisma/schema.prisma).
+**Verification:** Applied in staging after all 16 Prisma migrations and applied in production on 2026-12-14. Post-commit checks verified RLS and restrictive deny policies on 28/28 public tables and zero browser-role table/sequence grants in both. An anonymous production request for patient rows returned HTTP 401. Supabase Advisor and authenticated-role direct-data tests remain unverified.
+**Missing functionality / limits:** Run the Supabase Advisor review and authenticated-role denial checks. Production Prisma connects as `postgres` with `BYPASSRLS`; RLS does not scope server queries. A future non-owner runtime role requires trusted per-request identity context and separate review.
 
 **Acceptance criteria:**
 
-- [ ] Enumerate grants/exposed schemas for all tables.
-- [ ] Anonymous/cross-patient/suspended/aal1 matrix denies.
-- [ ] Approve limited direct update columns.
-- [ ] Prisma runtime role documented.
+- [x] Enumerate public tables and browser-role table/sequence grants in staging and production.
+- [ ] Authenticated-role direct-data checks deny access for relevant account states.
+- [ ] Supabase Advisor review completed.
+- [ ] Prisma runtime role/BYPASSRLS limitation documented and addressed in future architecture.
 
 **Dependencies:** DB-001.  
 **Risk:** Potential direct API patient-data or privilege exposure, conditional on deployment grants.  
-**Recommended implementation:** Deny direct-data exposure by default; add least-privilege policies/grants and regression suite.
+**Recommended implementation:** Keep browser table access denied by default; complete authenticated-role checks and review least-privilege runtime database credentials.
 
 <a id="db-003"></a>
 
@@ -963,21 +963,21 @@ Acceptance requires the listed behavior and linked verification; source code alo
 
 <a id="test-002"></a>
 
-### TEST-002 — Create isolated migration/invariant/concurrency verification
+### TEST-002 - Create isolated migration/invariant/concurrency verification
 
 **Status:** IN PROGRESS  
 **Priority:** P0  
 **Description:** Create isolated migration/invariant/concurrency verification.  
-**Current implementation:** Four DB booking cases depend on demo IDs/order; CI migrates disposable DB but runs unit tests only.  
+**Current implementation:** The seven-case DB suite tracks generated request IDs and removes only rows it creates. CI uses an ephemeral PostgreSQL service, runs migrations and integrity SQL, seeds isolated fixtures, then executes the suite and all unit tests.
 **Evidence:** [tests/integration/booking-service.test.ts](../../tests/integration/booking-service.test.ts); [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [prisma/seed.ts](../../prisma/seed.ts).  
-**Verification:** Existing 4-case suite NOT EXECUTED (DB writes/deletes).  
-**Missing functionality / limits:** Integration suite imports configured DB and deletes appointments; no isolated lifecycle/payment/waitlist cases; seed destructive.
+**Verification:** PR #2 CI passed all seven PostgreSQL booking integration cases and all 116 unit tests on 2026-12-14. The CI target is the disposable PostgreSQL service; test cleanup is request-ID-scoped.
+**Missing functionality / limits:** Payment/expiry, waitlist lifecycle, RLS role matrix, and other settlement/status races still need dedicated database-backed cases; CI does not apply the Supabase RLS migration.
 
 **Acceptance criteria:**
 
 - [ ] Use disposable test DB/fixtures and safe target guard.
 - [ ] Independent repeatable cases for overlap/same-key/expiry/settlement/waitlist/status races.
-- [ ] CI executes them.
+- [x] CI executes the booking concurrency and exclusion-constraint cases against disposable PostgreSQL.
 
 **Dependencies:** DB-001; APT-001; PAY-002; WAIT-001.  
 **Risk:** Critical invariants remain unverified.  
@@ -1052,15 +1052,15 @@ Acceptance requires the listed behavior and linked verification; source code alo
 
 <a id="devops-001"></a>
 
-### DEVOPS-001 — Align branch policy and schedule execution with actual release
+### DEVOPS-001 - Align branch policy and schedule execution with actual release
 
 **Status:** IN PROGRESS  
 **Priority:** P1  
 **Description:** Align branch policy and schedule execution with actual release.  
-**Current implementation:** CI runs on PR, dispatch and main push; GHCR publish only main; scheduled workflow five-minute requests.  
+**Current implementation:** CI runs on PR, dispatch and main push; GHCR publish only main. The scheduled workflow runs off-peak every five minutes, retries transient HTTP failures, and calls all four authenticated maintenance endpoints.
 **Evidence:** [.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml); [.github/workflows/scheduled-jobs.yml](../../.github/workflows/scheduled-jobs.yml); [vercel.json](../../vercel.json).  
-**Verification:** Static config only; no Actions history/live jobs inspected.  
-**Missing functionality / limits:** Checkout/default origin v1, local master also exists; no main observed; Vercel cron absent; no deployment promotion step.
+**Verification:** Workflow configuration is present; verify default-branch placement, APP_URL/CRON_SECRET repository secrets, and successful production runs after deployment.
+**Missing functionality / limits:** GitHub schedule events may be delayed or dropped and only run from the default branch. The workflow file cannot prove that production secrets, permissions, monitoring, or uptime are configured.
 
 **Acceptance criteria:**
 
@@ -1071,7 +1071,7 @@ Acceptance requires the listed behavior and linked verification; source code alo
 
 **Dependencies:** DB-001; NOTIF-002.  
 **Risk:** Changes may not publish and cleanup/reminders may not run.  
-**Recommended implementation:** Align triggers/default branch and add observable scheduler/release evidence.
+**Recommended follow-up:** Confirm the workflow is enabled on the release default branch, configure both repository secrets, and monitor failed or missed runs. Use a provider with a stronger schedule guarantee if the five-minute best-effort cadence is insufficient.
 
 <a id="devops-002"></a>
 

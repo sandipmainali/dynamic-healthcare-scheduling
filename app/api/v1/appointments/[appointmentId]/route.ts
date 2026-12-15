@@ -21,7 +21,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
     });
     if (!appointment) throw new DomainError("Appointment not found", 404, "NOT_FOUND");
     const isOwner = ctx.user.patient?.id === appointment.patientId;
-    const isAssignedDoctor = ctx.user.doctor?.id === appointment.doctorId;
+    const isAssignedDoctor = ctx.roleCodes.includes("DOCTOR") && ctx.user.doctor?.id === appointment.doctorId;
     const isStaff = ctx.roleCodes.some((code) => ["ADMIN", "SUPERADMIN", "RECEPTIONIST"].includes(code));
     if (!isOwner && !isAssignedDoctor && !isStaff) throw new DomainError("Forbidden", 403);
     return jsonOk({
@@ -42,7 +42,9 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
       departmentName: appointment.department.name,
       payments: appointment.payments,
       statusHistory: appointment.statusHistory,
-      transferOffers: appointment.transferOffers,
+      transferOffers: appointment.transferOffers.map((offer) =>
+        isOwner || isAssignedDoctor ? offer : { ...offer, reason: null },
+      ),
     });
   } catch (error) {
     return jsonError(error);

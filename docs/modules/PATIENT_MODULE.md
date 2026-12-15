@@ -16,7 +16,7 @@ Overall: **IN PROGRESS**. Operational browser/provider behavior **unverified**.
 | Finalized visit notes | IMPLEMENTED — UNVERIFIED | [consultations page](../../app/(clinic)/consultations/page.tsx), patientVisibleNoteSelect | ConsultationNote; excludes drafts/privateNotes in source |
 | Notifications | IMPLEMENTED — UNVERIFIED | /notifications family, [bell](../../src/components/notification-bell.tsx) | Notification; polling/read-state; no delivery tests |
 
-Patient IDs are derived from server session rather than request body. This protection does not fix globally scoped booking idempotency replay or server acceptance of patient clinical priority/duration. The UI generally supplies routine choices; direct API callers can submit more permissive schema values.
+Patient IDs are derived from the server session rather than request body. The strict booking schema rejects client-supplied duration and clinical priority. The booking service derives duration and validates the complete appointment interval against active doctor schedule rules; staff assign triage priority through a separate authorized route.
 
 Document policy: PDF/JPEG/PNG, at most 3 MiB/file, one pending PDF/two images; files attach after booking. A 60-second signed view URL is issued to owner/assigned doctor. No storage runtime or cross-user test was executed.
 

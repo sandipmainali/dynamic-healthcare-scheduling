@@ -2,36 +2,34 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/src/lib/api";
+import {
+  addDateOnlyDays,
+  formatDateOnly,
+  formatKathmanduTime,
+  kathmanduDateString,
+  kathmanduHour,
+} from "@/src/lib/clinic-time";
 
 type CalendarDate = { date: string; available: boolean; slotCount: number };
 type Slot = { startsAt: string; endsAt: string; estimatedMinutes: number };
 
 const QUICK_DAYS = 3;
 
-function localDateString(date: Date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
-
-function addDays(iso: string, count: number) {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setDate(date.getDate() + count);
-  return localDateString(date);
-}
-
 function parts(iso: string, today: string) {
-  const date = new Date(`${iso}T00:00:00`);
-  const offset = Math.round((date.getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000);
+  const offset = Math.round(
+    (new Date(`${iso}T00:00:00.000Z`).getTime() - new Date(`${today}T00:00:00.000Z`).getTime()) / 86_400_000,
+  );
   return {
-    relative: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : date.toLocaleDateString(undefined, { weekday: "short" }),
-    weekday: date.toLocaleDateString(undefined, { weekday: "long" }),
-    day: date.getDate(),
-    month: date.toLocaleDateString(undefined, { month: "short" }),
-    long: date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
+    relative: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : formatDateOnly(iso, { weekday: "short" }),
+    weekday: formatDateOnly(iso, { weekday: "long" }),
+    day: Number(iso.slice(8, 10)),
+    month: formatDateOnly(iso, { month: "short" }),
+    long: formatDateOnly(iso, { weekday: "long", month: "long", day: "numeric" }),
   };
 }
 
 function period(slot: Slot) {
-  const hour = new Date(slot.startsAt).getHours();
+  const hour = kathmanduHour(new Date(slot.startsAt));
   return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
 }
 
@@ -57,7 +55,7 @@ export function AvailabilityCalendar({
   onAvailabilityChecked?: (hasAnyAvailableDate: boolean) => void;
   onDatesLoaded?: (dates: CalendarDate[]) => void;
 }) {
-  const today = useMemo(() => localDateString(new Date()), []);
+  const today = useMemo(() => kathmanduDateString(new Date()), []);
   const [dates, setDates] = useState<CalendarDate[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
@@ -65,6 +63,7 @@ export function AvailabilityCalendar({
   const [loadingDates, setLoadingDates] = useState(true);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dateRequestVersion, setDateRequestVersion] = useState(0);
 
   useEffect(() => {
     if (!doctorId) return;
@@ -86,7 +85,12 @@ export function AvailabilityCalendar({
         onDatesLoaded?.(body.dates);
       })
       .catch((cause: Error) => {
-        if (active) setError(cause.message);
+        if (active) {
+          setDates([]);
+          setSelectedDate(null);
+          setSlots([]);
+          setError(cause.message);
+        }
       })
       .finally(() => {
         if (active) setLoadingDates(false);
@@ -96,7 +100,7 @@ export function AvailabilityCalendar({
     };
     // onAvailabilityChecked/onDatesLoaded are excluded: callers pass a fresh inline function every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doctorId, today, days, visitType]);
+  }, [doctorId, today, days, visitType, dateRequestVersion]);
 
   useEffect(() => {
     let active = true;
@@ -124,7 +128,7 @@ export function AvailabilityCalendar({
   }, [doctorId, selectedDate, visitType]);
 
   const byDate = useMemo(() => new Map(dates.map((row) => [row.date, row])), [dates]);
-  const quick = Array.from({ length: QUICK_DAYS }, (_, index) => addDays(today, index));
+  const quick = Array.from({ length: QUICK_DAYS }, (_, index) => addDateOnlyDays(today, index));
   const quickAvailable = quick.some((date) => byDate.get(date)?.available);
   const nextAvailable = dates.find((row) => row.available && !quick.includes(row.date));
   const later = dates.filter((row) => row.available && !quick.includes(row.date));
@@ -167,26 +171,42 @@ export function AvailabilityCalendar({
 
   return (
     <div className="space-y-4">
-      {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
-
-      <div role="group" aria-label="Choose a date" className="grid grid-cols-3 gap-2 sm:gap-3">
-        {quick.map((date) => card(date, byDate.get(date)))}
-      </div>
-
-      {!quickAvailable ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-          {nextAvailable ? (
-            <>
-              <p className="font-semibold">No times in the next 3 days.</p>
-              <p className="mt-1">Next available: <strong>{parts(nextAvailable.date, today).long}</strong> ({nextAvailable.slotCount} open).</p>
-            </>
-          ) : (
-            <p className="font-semibold">No open dates in the next {days} days. Join the waitlist below and we will notify you.</p>
-          )}
+      {error ? (
+        <div role="alert" className="space-y-2 text-sm text-rose-700">
+          <p>Could not load appointment availability: {error}</p>
+          <button
+            type="button"
+            disabled={loadingDates}
+            onClick={() => setDateRequestVersion((version) => version + 1)}
+            className="min-h-11 font-semibold underline underline-offset-2 disabled:opacity-50"
+          >
+            Try again
+          </button>
         </div>
       ) : null}
 
-      {later.length ? (
+      {!error ? (
+        <>
+          <div role="group" aria-label="Choose a date" className="grid grid-cols-3 gap-2 sm:gap-3">
+            {quick.map((date) => card(date, byDate.get(date)))}
+          </div>
+
+          {!quickAvailable ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+              {nextAvailable ? (
+                <>
+                  <p className="font-semibold">No times in the next 3 days.</p>
+                  <p className="mt-1">Next available: <strong>{parts(nextAvailable.date, today).long}</strong> ({nextAvailable.slotCount} open).</p>
+                </>
+              ) : (
+                <p className="font-semibold">No open dates in the next {days} days. Join the waitlist below and we will notify you.</p>
+              )}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {!error && later.length ? (
         <div>
           <button
             type="button"
@@ -204,7 +224,7 @@ export function AvailabilityCalendar({
         </div>
       ) : null}
 
-      {selectedDate ? (
+      {!error && selectedDate ? (
         <div aria-live="polite">
           <p className="mb-2 text-sm font-semibold text-slate-800">Times on {parts(selectedDate, today).long}</p>
           {loadingSlots ? (
@@ -223,9 +243,11 @@ export function AvailabilityCalendar({
                             type="button"
                             onClick={() => onSelectSlot?.(slot)}
                             aria-pressed={chosen}
-                            className={`min-h-11 w-full rounded-lg border px-2 text-sm font-medium ${chosen ? "border-teal-700 bg-teal-800 text-white" : "border-(--line) bg-white hover:border-teal-700"}`}
+                            aria-label={`${formatKathmanduTime(new Date(slot.startsAt))}, approximately ${slot.estimatedMinutes} minutes`}
+                            className={`flex min-h-14 w-full flex-col items-center justify-center rounded-lg border px-2 py-1 text-sm font-medium ${chosen ? "border-teal-700 bg-teal-800 text-white" : "border-(--line) bg-white hover:border-teal-700"}`}
                           >
-                            {new Date(slot.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            {formatKathmanduTime(new Date(slot.startsAt))}
+                            <span className="text-xs font-normal">~{slot.estimatedMinutes} min</span>
                           </button>
                         </li>
                       );

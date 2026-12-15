@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserSupabase } from "@/src/lib/supabase/browser";
+import { isMfaRequiredResponse } from "@/src/lib/auth/mfa-routing";
 import { safeAuthRedirect } from "@/src/server/auth/redirect";
 import { Checkbox, Field, FormAlert, PasswordField, PasswordMeter, SubmitButton } from "@/src/components/auth/fields";
 
@@ -90,7 +91,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const { error: signError } = await supabase.auth.signInWithPassword({ email, password: pass });
       if (signError) throw signError;
       const profile = await fetch("/api/v1/me", { credentials: "include" });
-      const account = (await profile.json().catch(() => null)) as { error?: string; roles?: string[]; status?: string } | null;
+      const account = (await profile.json().catch(() => null)) as { error?: string; code?: string; roles?: string[]; status?: string } | null;
+      if (isMfaRequiredResponse(profile.ok, account?.code)) {
+        router.replace("/security/mfa");
+        return;
+      }
       if (!profile.ok) throw new Error(account?.error ?? "Unable to load your account");
       const roles = account?.roles ?? [];
 

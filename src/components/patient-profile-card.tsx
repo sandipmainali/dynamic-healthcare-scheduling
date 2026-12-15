@@ -39,10 +39,8 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 /**
- * Read-only clinical snapshot of the patient shown to the doctor treating them (and to reception
- * staff) on the appointment detail page. Never rendered for other patients or unauthenticated
- * visitors — the caller is responsible for that access check, since only the treating clinician
- * needs this protected health information for this specific visit.
+ * Read-only clinical snapshot shown only to the doctor treating the patient. The caller must
+ * verify the doctor is assigned to this appointment before rendering protected health information.
  */
 export function PatientProfileCard({ patient }: { patient: PatientProfileSummary }) {
   const patientAge = age(patient.dateOfBirth);

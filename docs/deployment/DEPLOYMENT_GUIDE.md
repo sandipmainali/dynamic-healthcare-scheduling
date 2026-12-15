@@ -44,15 +44,17 @@ No automatic schema migration/seed/deploy is part of Docker CMD. The runtime ima
 
 ## CI and branch mismatch
 
-[ci-cd.yml](../../.github/workflows/ci-cd.yml) runs on pull_request, workflow_dispatch and push **main**. Quality job starts disposable PostgreSQL, installs, lints/typechecks/validates, applies Prisma/integrity and runs **unit** tests. Build job builds images; GHCR publish only main push. It has no actual app rollout step and no Supabase/RLS/browser/integration execution.
+[ci-cd.yml](../../.github/workflows/ci-cd.yml) runs on pull requests targeting `main` or `v1`, workflow_dispatch and pushes to either branch. Quality job starts disposable PostgreSQL, installs, lints/typechecks/validates, applies Prisma/integrity, seeds isolated fixtures, runs booking integration and unit tests. Build job builds images and publishes on pushes to either branch. It has no app rollout step and does not execute Supabase/RLS/browser tests.
 
-Observed branches: local master/v1, origin/v1 default and origin/master; no main in inventory. No remote workflow status was checked. Align release/default branch/triggers (DEVOPS-001); image publishing is not verified merely by workflow presence.
+Observed branches: local master/v1, origin/v1 default and origin/master; no `main` branch was present in the remote inventory. GitHub CI/CD is active; PR #2 against `v1` passed quality, PostgreSQL booking tests, and image build on 14 December 2026. The `v1` push and pull request triggers now match the default branch. Image publishing on a branch push and application rollout are not verified by this PR run.
 
 ## Background jobs
 
-[scheduled-jobs.yml](../../.github/workflows/scheduled-jobs.yml) declares five-minute cron/dispatch and POSTs expire-holds, expire-waitlist, send-reminders, process-outbox using repository APP_URL/CRON_SECRET. Scheduling depends on the default branch/provider. Actual run cadence/delay/failures were not inspected. Handler GET aliases exist but are not scheduled by vercel.json.
+[scheduled-jobs.yml](../../.github/workflows/scheduled-jobs.yml) declares a five-minute cron offset from the start of the hour plus manual dispatch, retries transient HTTP failures, and POSTs expire-holds, expire-waitlist, send-reminders, process-outbox using repository APP_URL/CRON_SECRET. GitHub reports this workflow as active (2026-12-14). The last recorded scheduled run (2026-10-16) returned HTTP 200 from all four job endpoints; no newer scheduled run was visible during this review. Handler GET aliases exist but are not scheduled by vercel.json.
 
-Configured default hold of 600 seconds and earlier-slot offers of 600 seconds can be affected by delayed five-minute cleanup. Clinical booking/settlement must enforce wall-clock expiry independently of sweeping. Add bounded batches, replay/crash safety, alerting and delivery semantics.
+Configured default hold of 600 seconds and earlier-slot offers of 600 seconds can be affected by delayed five-minute cleanup. Availability reads, booking creation, and payment settlement enforce wall-clock expiry independently of the scheduled sweep. The hold sweeper processes at most 100 expired holds per invocation. Outbox retry/delivery guarantees and alerting still need operational verification.
+
+GitHub only runs scheduled workflows from the default branch and can delay or drop scheduled runs during high load. For production, confirm the active workflow is enabled on the default branch and that `APP_URL` and `CRON_SECRET` are configured as repository secrets. The committed schedule does not establish live uptime or alert delivery. Use **Actions → Scheduled jobs → Run workflow** against staging to confirm the endpoints return HTTP 200. In staging, create a payment hold, leave it unpaid, wait past its expiry, and confirm the appointment transitions to `EXPIRED`, its slot appears again, and any pending Stripe checkout is closed. Review the workflow run and application logs; a committed schedule alone does not prove that repository secrets, workflow permissions, or production reachability are configured.
 
 ## Operations still required
 

@@ -8,6 +8,7 @@ import { WaitlistJoinForm } from "@/src/components/waitlist-join-form";
 import { EarlierSlotOptions, type AlternativeSlot } from "@/src/components/earlier-slot-options";
 import { PaymentMethodPicker } from "@/src/components/payment-method-picker";
 import { DocumentUploader, type UploadedDocument } from "@/src/components/document-uploader";
+import { kathmanduDateString } from "@/src/lib/clinic-time";
 
 type Department = { id: string; name: string; code: string };
 type Doctor = { id: string; name: string | null; specialization: string | null; clinicalStatus: string };
@@ -24,16 +25,11 @@ type Slot = {
 const VISIT_TYPES: { id: string; label: string; hint: string }[] = [
   { id: "NEW", label: "New patient visit", hint: "First time seeing this doctor" },
   { id: "FOLLOW_UP", label: "Follow-up", hint: "Continuing an existing treatment" },
-  { id: "TELEHEALTH", label: "Telehealth", hint: "Video consultation" },
   { id: "ROUTINE_CHECKUP", label: "Routine checkup", hint: "General wellness visit" },
 ];
 
 const STEPS = ["Department", "Doctor", "Visit type", "Date & time", "Patient info", "Review", "Payment", "Confirmed"] as const;
 type Step = (typeof STEPS)[number];
-
-function localDateString(date: Date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
 
 function StepHeader({ current }: { current: Step }) {
   const currentIndex = STEPS.indexOf(current);
@@ -75,7 +71,7 @@ export function BookingWizard() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [departmentId, setDepartmentId] = useState("");
   const [doctorId, setDoctorId] = useState("");
-  const [date, setDate] = useState(() => localDateString(new Date()));
+  const [date, setDate] = useState(() => kathmanduDateString(new Date()));
   const [visitType, setVisitType] = useState("NEW");
   const [reason, setReason] = useState("");
   const [symptoms, setSymptoms] = useState("");
@@ -140,12 +136,12 @@ export function BookingWizard() {
 
   const selectedDepartment = departments.find((d) => d.id === departmentId);
   const selectedDoctor = doctors.find((d) => d.id === doctorId);
-  const selectedIsAfterToday = Boolean(selected && localDateString(new Date(selected.startsAt)) !== localDateString(new Date()));
+  const selectedIsAfterToday = Boolean(selected && kathmanduDateString(new Date(selected.startsAt)) !== kathmanduDateString(new Date()));
 
   async function showAlternatives() {
     setAlternativesLoading(true);
     try {
-      const params = new URLSearchParams({ date: localDateString(new Date()), visitType, departmentId });
+      const params = new URLSearchParams({ date: kathmanduDateString(new Date()), visitType, departmentId });
       const row = await api<{ recommendations: AlternativeSlot[] }>(`/api/v1/recommendations?${params}`);
       const now = Date.now();
       setAlternatives(row.recommendations.filter((slot) => slot.doctorId !== doctorId && new Date(slot.startsAt).getTime() > now));
@@ -305,6 +301,7 @@ export function BookingWizard() {
       {step === "Date & time" ? (
         <div className="space-y-4 rounded-2xl border border-(--line) bg-white p-6">
           <h2 className="font-semibold">Pick a date and time</h2>
+          <p className="text-sm text-slate-600">All appointment times are shown in Kathmandu time (NPT).</p>
           {doctorId ? (
             <>
               <AvailabilityCalendar
@@ -313,7 +310,7 @@ export function BookingWizard() {
                 onSelectSlot={handleCalendarSlot}
                 selectedSlot={selected}
                 onAvailabilityChecked={(hasAny) => setNoAvailability(!hasAny)}
-                onDatesLoaded={(rows) => setTodayFull(!rows.find((row) => row.date === localDateString(new Date()))?.available)}
+                onDatesLoaded={(rows) => setTodayFull(!rows.find((row) => row.date === kathmanduDateString(new Date()))?.available)}
               />
               {selected && selectedIsAfterToday ? (
                 <EarlierSlotOptions
@@ -460,6 +457,7 @@ export function BookingWizard() {
             </div>
           </dl>
           <p className="text-xs text-slate-700">
+            The estimated duration is calculated from clinic scheduling rules and is not editable during booking. Clinic staff assess and assign triage priority; online booking is not emergency triage. {" "}
             The slot will be held for 10 minutes while you complete payment. If you already have an active appointment
             with this doctor today, we&apos;ll let you know instead of double-booking you.
           </p>

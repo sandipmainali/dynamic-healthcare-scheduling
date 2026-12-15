@@ -35,7 +35,7 @@ These are **requirements reconstructed from code and project domain**, not a sig
 |---|---|---|
 | NFR01 | Server-side least privilege/resource ownership — PARTIAL | [src/server/auth/require-user.ts:14–98](../../src/server/auth/require-user.ts#L14-L98); direct negative role/owner/MFA matrix required. |
 | NFR02 | Database integrity/reproducible migration — PARTIAL | Prisma FKs/keys plus separate integrity/Supabase scripts; installed catalog and upgrade rehearsal required. [Database](04-database-design.md). |
-| NFR03 | Restricted DB credentials and effective RLS — UNKNOWN/PARTIAL | [src/server/db.ts:7–15](../../src/server/db.ts#L7-L15), [supabase/migrations/20260904080626_auth_profiles_rls.sql:55–144](../../supabase/migrations/20260904080626_auth_profiles_rls.sql#L55-L144); live role/grants/exposure UNKNOWN. |
+| NFR03 | Restricted DB credentials and effective RLS — UNKNOWN/PARTIAL | [src/server/db.ts:7–15](../../src/server/db.ts#L7-L15), [supabase/migrations/20260826_auth_profiles_rls.sql:55–144](../../supabase/migrations/20260826_auth_profiles_rls.sql#L55-L144); live role/grants/exposure UNKNOWN. |
 | NFR04 | Sensitive-response cache isolation — PARTIAL | General JSON helper lacks baseline; SDK header propagation gap. [src/server/http.ts:4–17](../../src/server/http.ts#L4-L17), [src/lib/supabase/middleware.ts:10–17](../../src/lib/supabase/middleware.ts#L10-L17). No demonstrated leak. |
 | NFR05 | Input/SQL/output safety — PARTIAL | Zod/tagged queries/JSX exist; full ID/query validation, CSRF/rate/CSP controls incomplete. [Security](05-security-design.md). |
 | NFR06 | Concurrent booking consistency — PARTIAL | Exclusion/locks/Serializable definitions; two-patient/all-writer proof absent. No double-booking-proof claim. |
@@ -46,7 +46,7 @@ These are **requirements reconstructed from code and project domain**, not a sig
 | NFR11 | Performance/capacity/availability targets — UNKNOWN | No approved numeric targets or recorded benchmark; [empty evaluation templates](09-performance-evaluation.md). |
 | NFR12 | Backup/restore/RPO/RTO/incident response — UNKNOWN | Local volume/config is not restore evidence. Operator-approved evaluation required. |
 | NFR13 | Privacy/consent/retention/compliance — UNKNOWN | Clinical fields exist but approved legal/governance policies and operational enforcement not verified. |
-| NFR14 | Safe integration-test isolation — PARTIAL | [tests/integration/booking-service.test.ts:1–29](../../tests/integration/booking-service.test.ts#L1-L29) gates on any DATABASE_URL and deletes rows. RM13 proposed only. |
+| NFR14 | Safe integration-test isolation — PARTIAL | [tests/integration/booking-service.test.ts:1–29](../../tests/integration/booking-service.test.ts#L1-L29) requires explicit RUN_BOOKING_INTEGRATION_TESTS=1 plus DATABASE_URL and deletes only rows created by its generated request IDs; DB target must still be disposable. |
 
 ## Required, recommended and future scope
 

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
@@ -20,8 +20,10 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   },
   "dependencies": {
     "@next/swc-wasm-nodejs": "^16.5.0",
@@ -36,7 +38,6 @@
     "dotenv": "^17.4.2",
     "next": "^16.5.0",
     "pg": "^8.23.0",
-    "prisma": "^7.10.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "stripe": "^22.6.2",
@@ -50,6 +51,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.4.1",
+    "prisma": "^7.10.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
     "typescript": "^5",

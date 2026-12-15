@@ -12,11 +12,10 @@ Overall: **IN PROGRESS**. Dynamic availability is meaningful code; predictive ML
 
 ## Booking controls and gaps
 
-[BookingService](../../src/server/services/booking-service.ts) creates a HELD row with request UUID, fee snapshot, expiry (default 600 seconds), heuristic prediction, history and audit. It uses SERIALIZABLE isolation and a doctor FOR UPDATE lock, checks doctor membership/status window, patient existence, same-patient/doctor day and ScheduleBlock conflicts. Overlap exclusion comes from [supplemental SQL](../../prisma/sql/postgres_integrity.sql).
 
-It does **not** check recurring rules/grid/end fit, active department or doctor-user status, or another patient's active waitlist offer. Caller-supplied priority, WALK_IN, and 5–240 estimatedMinutes are accepted by the patient schema. Availability uses routine/no-age estimation while create may use age/priority. Slot visibility therefore is not an enforceable booking contract.
+[BookingService](../../src/server/services/booking-service.ts) creates a HELD row with request UUID, fee snapshot, expiry (default 600 seconds), heuristic prediction, history and audit. In a serializable transaction under a doctor row lock, it derives duration through the same resolver used by availability and verifies the selected start, grid, full interval, blocks, doctor status and active waitlist offers. A request for 02:00 is accepted only if an active doctor schedule explicitly covers that start and the complete visit; otherwise it is rejected. The same-day patient/doctor duplicate rule is also applied.
 
-Unique requestId replay is global and precedes actor/payload validation. Exclusion errors map to 409, but serializable conflicts and unique-key races have no bounded retry/replay normalization.
+Booking idempotency is scoped to the authenticated actor and a normalized payload fingerprint. A replay with changed booking content is rejected; database-backed race and retry behavior still requires isolated integration coverage.
 
 ## State machine
 
@@ -54,4 +53,4 @@ This diagram represents the installed SQL guard's allowed changes, **not proof o
 | Learned prediction | NOT STARTED | Heuristic only |
 | Historical consultation data | IN PROGRESS | Notes/check-in/out timestamps; no validated actual-duration pipeline |
 
-Tests: [estimator](../../tests/unit/duration-estimator.test.ts), [wall time](../../tests/unit/wall-time.test.ts), [templates](../../tests/unit/weekly-template-service.test.ts) pass; [booking DB suite](../../tests/integration/booking-service.test.ts) not run. Main tasks: APT-001/002/003/004, SCH-001/002/003/004, WAIT-001, DB-001/003. [Tracker](../engineering/TASK_TRACKER.md).
+Tests: [duration](../../tests/unit/duration-estimator.test.ts), [wall time](../../tests/unit/wall-time.test.ts), and [templates](../../tests/unit/weekly-template-service.test.ts) are covered by the 116-test unit suite; the [seven-case booking DB suite](../../tests/integration/booking-service.test.ts) passed in PR #2 CI against disposable PostgreSQL. Payment/expiry race coverage remains open. Main tasks: APT-001/002/003/004, SCH-001/002/003/004, WAIT-001, DB-001/003. [Tracker](../engineering/TASK_TRACKER.md).

@@ -20,7 +20,6 @@ export async function GET(_request: Request, context: { params: Promise<{ doctor
     return jsonOk({
       id: doctor.id,
       name: doctor.user.displayName,
-      licenseNo: doctor.licenseNo,
       specialization: doctor.specialization,
       education: doctor.education,
       clinicalStatus: effectiveStatus(doctor, new Date()),

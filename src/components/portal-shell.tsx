@@ -161,7 +161,7 @@ export function PortalShell({ portalLabel, navLabel, items, userName, userSubtit
       <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white">
         <Icon name="plus" className="h-5 w-5" />
       </span>
-      Himalaya Clinic
+      Himalayan Care Hospital
     </Link>
   );
 

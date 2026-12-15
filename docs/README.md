@@ -1,8 +1,6 @@
 # Documentation index
 
-Audit date: **2026-10-17** (client timezone Asia/Katmandu). Source branch `v1`, commit `6e518aca4f15b5467962bd2e0da3f9af04159c9e`; initial working tree clean.
-
-This audit describes repository evidence, not deployed-system certification. Private environment values, patient records, and Supabase CLI cache contents were excluded. External integrations were not contacted. [Verification boundaries](testing/TEST_COVERAGE.md) and [status vocabulary](engineering/IMPLEMENTATION_STATUS.md) apply throughout.
+This index links the current engineering documentation and retained historical records. The [project status report](PROJECT_STATUS_REPORT.md) and the “current disposition” section of the [security findings](security/SECURITY_AUDIT.md) are the current summaries as of 14 December 2026. Older counts, implementation states, and audit conclusions are tied to their stated dates and should not be reused as current facts.
 
 ## Architecture
 
@@ -53,7 +51,7 @@ Earlier counts, completion labels, commands, and hosting statements are historic
 
 - [Progress: 2026-09-17](PROJECT_PROGRESS.md)
 - [Assessment: 2026-09-24](PROJECT_STATUS_ASSESSMENT.md)
-- [Status report: 2026-09-30](PROJECT_STATUS_REPORT.md)
+- [Status report: 2026-09-30](archive/PROJECT_STATUS_REPORT_2026-09-30.md)
 - [Production runbook](PRODUCTION_RUNBOOK.md) and [Stripe operations](STRIPE_PAYMENT_OPERATIONS.md)
 - [Auth requirements](requirements/authentication-and-authorization.md) and [frontend requirements](requirements/frontend-authentication.md)
 - [Earlier auth architecture](architecture/authentication-authorization.md)

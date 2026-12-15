@@ -400,7 +400,7 @@ export class PaymentService {
       where: {
         provider: "STRIPE",
         status: "PENDING",
-        appointment: { status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lt: now } },
+        appointment: { status: { in: ["HELD", "PENDING_PAYMENT"] }, holdExpiresAt: { lte: now } },
       },
       select: { id: true, providerReference: true },
     });

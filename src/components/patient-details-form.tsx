@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 type PatientDetails = {
   medicalRecordNo: string;
@@ -38,7 +39,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function Summary({ label, value, emphasis = false }: { label: string; value: string; emphasis?: boolean }) {
-  return <div><dt className="text-sm text-slate-500">{label}</dt><dd className={`mt-1 break-words text-sm font-medium ${emphasis ? "text-rose-800" : "text-slate-950"}`}>{value}</dd></div>;
+  return <div><dt className="text-sm text-slate-500">{label}</dt><dd className={`mt-1 wrap-break-word text-sm font-medium ${emphasis ? "text-rose-800" : "text-slate-950"}`}>{value}</dd></div>;
 }
 
 function ProfileCard({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
@@ -59,9 +60,20 @@ function ProfileCard({ title, onEdit, children }: { title: string; onEdit: () =>
  * read-only on the appointment detail page once a patient books with them (see
  * `PatientProfileCard`), so keeping this data current directly improves care safety.
  */
-export function PatientDetailsForm({ initialPatient, email, displayName }: { initialPatient: PatientDetails; email: string; displayName?: string | null }) {
+export function PatientDetailsForm({
+  initialPatient,
+  email,
+  displayName,
+  bookingRequired = false,
+}: {
+  initialPatient: PatientDetails;
+  email: string;
+  displayName?: string | null;
+  bookingRequired?: boolean;
+}) {
+  const router = useRouter();
   const [savedDisplayName, setSavedDisplayName] = useState(displayName ?? "");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(bookingRequired);
   const [form, setForm] = useState({
     givenName: initialPatient.givenName,
     familyName: initialPatient.familyName,
@@ -93,7 +105,7 @@ export function PatientDetailsForm({ initialPatient, email, displayName }: { ini
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  const completionFields = [form.givenName, form.familyName, form.dateOfBirth, form.phoneE164, form.addressLine1, form.emergencyContactName, form.allergies, form.currentMedications];
+  const completionFields = [form.givenName, form.familyName, form.dateOfBirth, form.phoneE164];
   const completion = Math.round((completionFields.filter(Boolean).length / completionFields.length) * 100);
 
   async function onSubmit(event: React.FormEvent) {
@@ -138,6 +150,10 @@ export function PatientDetailsForm({ initialPatient, email, displayName }: { ini
       }
       setSavedDisplayName(`${form.givenName} ${form.familyName}`.trim());
       setStatus({ kind: "saved", message: "Your details were saved." });
+      if (bookingRequired) {
+        router.push("/book");
+        return;
+      }
       setEditing(false);
     } catch {
       setStatus({ kind: "error", message: "We could not reach the clinic securely. Check your connection and try again." });
@@ -150,8 +166,13 @@ export function PatientDetailsForm({ initialPatient, email, displayName }: { ini
     const value = (item: string) => item || "Not provided";
     return (
       <div className="space-y-5" aria-labelledby="patient-profile-heading">
+        {bookingRequired ? (
+          <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            Add your date of birth and phone number to your profile before booking an appointment.
+          </div>
+        ) : null}
         <header className="overflow-hidden rounded-3xl border border-sky-200 bg-white shadow-sm">
-          <div className="h-24 bg-gradient-to-r from-cyan-700 via-sky-600 to-blue-700 sm:h-32" />
+          <div className="h-24 bg-linear-to-r from-cyan-700 via-sky-600 to-blue-700 sm:h-32" />
           <div className="relative px-5 pb-5 sm:px-8">
             <div className="-mt-10 flex flex-wrap items-end justify-between gap-4 sm:-mt-12">
               <div className="flex items-end gap-4">
@@ -175,8 +196,13 @@ export function PatientDetailsForm({ initialPatient, email, displayName }: { ini
 
   return (
     <form onSubmit={onSubmit} className="space-y-6" aria-labelledby="patient-details-heading">
+      {bookingRequired ? (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          Complete your name, date of birth, and phone number to continue booking.
+        </div>
+      ) : null}
       <header className="overflow-hidden rounded-3xl border border-sky-200 bg-white shadow-sm">
-        <div className="h-24 bg-gradient-to-r from-cyan-700 via-sky-600 to-blue-700 sm:h-32" />
+        <div className="h-24 bg-linear-to-r from-cyan-700 via-sky-600 to-blue-700 sm:h-32" />
         <div className="relative px-5 pb-5 sm:px-8">
           <div className="-mt-10 flex flex-wrap items-end justify-between gap-4 sm:-mt-12">
             <div className="flex items-end gap-4">
@@ -237,9 +263,10 @@ export function PatientDetailsForm({ initialPatient, email, displayName }: { ini
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium">
-          Date of birth
+          Date of birth <span className="text-rose-700">(required for booking)</span>
           <input
             type="date"
+            required
             autoComplete="bday"
             max={new Date().toISOString().slice(0, 10)}
             value={form.dateOfBirth}
@@ -279,9 +306,10 @@ export function PatientDetailsForm({ initialPatient, email, displayName }: { ini
           </select>
         </label>
         <label className="block text-sm font-medium">
-          Phone number
+          Phone number <span className="text-rose-700">(required for booking)</span>
           <input
             type="tel"
+            required
             autoComplete="tel"
             inputMode="tel"
             pattern="\+977[\s()-]*\d{10}"

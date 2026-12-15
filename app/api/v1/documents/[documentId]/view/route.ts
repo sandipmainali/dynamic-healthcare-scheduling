@@ -14,7 +14,7 @@ export async function GET(request: Request, context: { params: Promise<{ documen
     const url = await new MedicalDocumentService(prisma).signedUrlFor(documentId, {
       userId: ctx.user.id,
       patientId: ctx.user.patient?.id,
-      doctorId: ctx.user.doctor?.id,
+      doctorId: ctx.roleCodes.includes("DOCTOR") ? ctx.user.doctor?.id : null,
     }, { download });
     const response = NextResponse.redirect(url, 302);
     response.headers.set("Cache-Control", "private, no-store");
