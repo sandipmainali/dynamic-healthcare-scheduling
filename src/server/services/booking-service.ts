@@ -1,5 +1,4 @@
 import { createHmac } from "node:crypto";
-import { getDay } from "date-fns";
 import { AppointmentPriority, AppointmentStatus, Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { BookingConflictError, DomainError } from "@/src/server/errors";
 import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
@@ -227,7 +226,7 @@ export class BookingService {
             where: {
               doctorId: input.doctorId,
               active: true,
-              dayOfWeek: getDay(clinicDate),
+              dayOfWeek: clinicDate.getUTCDay(),
               effectiveFrom: { lte: clinicDate },
               OR: [{ effectiveTo: null }, { effectiveTo: { gte: clinicDate } }],
             },

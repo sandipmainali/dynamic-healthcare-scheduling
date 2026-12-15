@@ -1,11 +1,9 @@
-import { getDay } from "date-fns";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { Prisma, PrismaClient, VisitType } from "@/src/generated/prisma/client";
 import { AvailabilityNotFoundError } from "@/src/server/errors";
 import { dateToWallTime } from "@/src/server/lib/wall-time";
 import { activeStatusWindow, isOpenEndedlyOffline } from "@/src/server/lib/doctor-status";
 import { DurationEstimator, resolveAppointmentDuration } from "@/src/server/services/duration-estimator";
-import { expireStaleHolds } from "@/src/server/services/hold-expiration-service";
 
 export type AvailableSlot = {
   startsAt: Date;
@@ -78,7 +76,7 @@ export class AvailabilityService {
     doctorId: string,
     localDate: string,
     visitType: VisitType = "NEW",
-    options: { ignoreOfferForEntryId?: string; patientDateOfBirth?: Date | null; skipHoldExpirySweep?: boolean } = {},
+    options: { ignoreOfferForEntryId?: string; patientDateOfBirth?: Date | null } = {},
   ): Promise<AvailableSlot[]> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(localDate)) throw new Error("date must be YYYY-MM-DD");
     const date = new Date(`${localDate}T00:00:00.000Z`);
@@ -87,14 +85,13 @@ export class AvailabilityService {
       include: { user: true },
     });
     if (!doctor) throw new AvailabilityNotFoundError("Doctor was not found");
-    if (!options.skipHoldExpirySweep) await this.releaseExpiredHolds(doctorId);
     if (isOpenEndedlyOffline(doctor, this.clock())) return [];
 
     const rules = await this.db.availabilityRule.findMany({
       where: {
         doctorId,
         active: true,
-        dayOfWeek: getDay(date),
+        dayOfWeek: date.getUTCDay(),
         effectiveFrom: { lte: date },
         OR: [{ effectiveTo: null }, { effectiveTo: { gte: date } }],
       },
@@ -190,21 +187,13 @@ export class AvailabilityService {
     options: { patientDateOfBirth?: Date | null } = {},
   ) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) throw new Error("fromDate must be YYYY-MM-DD");
-    await this.releaseExpiredHolds(doctorId);
     const start = new Date(`${fromDate}T00:00:00.000Z`);
     return Promise.all(
       Array.from({ length: days }, async (_, offset) => {
         const localDate = new Date(start.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
-        const slots = await this.listSlots(doctorId, localDate, visitType, { ...options, skipHoldExpirySweep: true });
+        const slots = await this.listSlots(doctorId, localDate, visitType, options);
         return { date: localDate, available: slots.length > 0, slotCount: slots.length };
       }),
     );
-  }
-
-  private async releaseExpiredHolds(doctorId: string) {
-    const rootDb = this.db as PrismaClient;
-    if (typeof rootDb.$transaction === "function") {
-      await expireStaleHolds(rootDb, this.clock(), doctorId);
-    }
   }
 }

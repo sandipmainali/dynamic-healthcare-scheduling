@@ -32,6 +32,7 @@ function schedulingDb() {
     scheduleBlock: { findMany: vi.fn().mockResolvedValue([]) },
     waitlistEntry: { findMany: vi.fn().mockResolvedValue([]) },
     visitTypeDuration: { findUnique: vi.fn().mockResolvedValue(null) },
+    $transaction: vi.fn(),
   };
 }
 
@@ -64,6 +65,25 @@ describe("shared appointment duration resolution", () => {
       endsAt: new Date("2030-01-07T04:45:00.000Z"),
       estimatedMinutes: bookingDuration,
     });
+    expect(db.availabilityRule.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ dayOfWeek: 1 }) }),
+    );
+    expect(db.appointment.findMany).toHaveBeenCalledTimes(1);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not expire holds or write while listing available dates", async () => {
+    const db = schedulingDb();
+
+    await new AvailabilityService(db as unknown as PrismaClient).listAvailableDates(
+      doctorId,
+      "2030-01-07",
+      2,
+    );
+
+    expect(db.availabilityRule.findMany).toHaveBeenCalledTimes(2);
+    expect(db.availabilityRule.findMany.mock.calls.map(([args]) => args.where.dayOfWeek)).toEqual([1, 2]);
+    expect(db.$transaction).not.toHaveBeenCalled();
   });
 
   it("applies the senior adjustment after the configured base-duration cap", async () => {

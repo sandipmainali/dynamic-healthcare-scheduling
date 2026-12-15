@@ -47,9 +47,15 @@ jobs:
       - run: npm run db:integrity
       - name: Seed isolated PostgreSQL fixtures
         run: npm run db:seed
-      - name: Run PostgreSQL booking concurrency tests
+      - name: Run PostgreSQL scheduling and rate-limit tests (UTC)
         env:
           RUN_BOOKING_INTEGRATION_TESTS: "1"
+          TZ: UTC
+        run: npx vitest run tests/integration/booking-service.test.ts
+      - name: Run PostgreSQL scheduling and rate-limit tests (New York)
+        env:
+          RUN_BOOKING_INTEGRATION_TESTS: "1"
+          TZ: America/New_York
         run: npx vitest run tests/integration/booking-service.test.ts
       - run: npx vitest run tests/unit
 
