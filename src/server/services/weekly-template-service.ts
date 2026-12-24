@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/src/generated/prisma/client";
 import { DomainError } from "@/src/server/errors";
 import { dateToWallTime, wallTimeToDate } from "@/src/server/lib/wall-time";
+import { WaitlistService } from "@/src/server/services/waitlist-service";
 
 export type TimeRange = { start: string; end: string };
 
@@ -163,6 +164,11 @@ export class WeeklyTemplateService {
         })),
       }),
     ]);
+    const activeRules = await this.db.availabilityRule.findMany({
+      where: { doctorId, dayOfWeek, active: true },
+      select: { dayOfWeek: true, effectiveFrom: true, effectiveTo: true },
+    });
+    await new WaitlistService(this.db).notifyForAvailabilityRules(doctorId, activeRules);
     const week = await this.getWeek(doctorId);
     return week[dayOfWeek];
   }
@@ -186,6 +192,13 @@ export class WeeklyTemplateService {
       });
     } else if (existing.length) {
       await this.db.availabilityRule.updateMany({ where: { doctorId, dayOfWeek }, data: { active } });
+    }
+    if (active) {
+      const activeRules = await this.db.availabilityRule.findMany({
+        where: { doctorId, dayOfWeek, active: true },
+        select: { dayOfWeek: true, effectiveFrom: true, effectiveTo: true },
+      });
+      await new WaitlistService(this.db).notifyForAvailabilityRules(doctorId, activeRules);
     }
     const week = await this.getWeek(doctorId);
     return week[dayOfWeek];

@@ -68,6 +68,28 @@ export function WaitlistPanel() {
     };
   }, []);
 
+  const hasWaitingEntries = entries.some((entry) => entry.status === "WAITING");
+  useEffect(() => {
+    if (!hasWaitingEntries) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/v1/waitlist", { cache: "no-store" });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error ?? "Unable to refresh waiting list");
+        if (!Array.isArray(body.entries)) throw new Error("The waiting-list response was invalid.");
+        if (active) setEntries(body.entries);
+      } catch (error) {
+        if (active) setMessage(error instanceof Error ? error.message : "Unable to refresh waiting list");
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [hasWaitingEntries]);
+
   const hasLiveOffer = entries.some((entry) => entry.status === "NOTIFIED");
   useEffect(() => {
     if (!hasLiveOffer) return;

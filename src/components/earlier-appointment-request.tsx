@@ -36,8 +36,8 @@ export function EarlierAppointmentRequest({ appointmentId, doctorId, departmentI
 
   useEffect(() => {
     let active = true;
-    void Promise.resolve()
-      .then(async () => {
+    const refresh = async (initial = false) => {
+      try {
         const response = await fetch("/api/v1/waitlist", { credentials: "include", cache: "no-store" });
         const body = await response.json().catch(() => null);
         if (!response.ok) throw new Error(body?.error ?? "Unable to check your earlier-time request.");
@@ -49,15 +49,17 @@ export function EarlierAppointmentRequest({ appointmentId, doctorId, departmentI
             (row.status === "WAITING" || row.status === "NOTIFIED"),
         );
         if (active) setEntry(matching ?? null);
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (active) setMessage(error instanceof Error ? error.message : "Unable to check your earlier-time request.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      } finally {
+        if (active && initial) setLoading(false);
+      }
+    };
+    void refresh(true);
+    const timer = window.setInterval(() => void refresh(), 15_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [appointmentId]);
 
