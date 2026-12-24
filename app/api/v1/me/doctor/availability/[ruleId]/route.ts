@@ -5,6 +5,7 @@ import { DomainError } from "@/src/server/errors";
 import { jsonError, jsonOk, UUID_RE } from "@/src/server/http";
 import { wallTimeToDate } from "@/src/server/lib/wall-time";
 import { availabilityRuleSchema } from "@/src/server/validation/appointment";
+import { WaitlistService } from "@/src/server/services/waitlist-service";
 
 export const runtime = "nodejs";
 
@@ -36,6 +37,9 @@ export async function PUT(request: Request, context: { params: Promise<{ ruleId:
         slotIntervalMinutes: parsed.data.slotIntervalMinutes,
       },
     });
+    await new WaitlistService(prisma).notifyForAvailabilityRules(doctor.doctorId, [
+      { dayOfWeek: rule.dayOfWeek, effectiveFrom: rule.effectiveFrom, effectiveTo: rule.effectiveTo },
+    ]);
     return jsonOk({ rule });
   } catch (error) {
     return jsonError(error);

@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/src/server/http";
 import { requireDoctorContext } from "@/src/server/auth/require-user";
 import { availabilityRuleSchema } from "@/src/server/validation/appointment";
 import { wallTimeToDate } from "@/src/server/lib/wall-time";
+import { WaitlistService } from "@/src/server/services/waitlist-service";
 
 export const runtime = "nodejs";
 
@@ -36,6 +37,9 @@ export async function POST(request: Request) {
         slotIntervalMinutes: parsed.data.slotIntervalMinutes,
       },
     });
+    await new WaitlistService(prisma).notifyForAvailabilityRules(doctor.doctorId, [
+      { dayOfWeek: rule.dayOfWeek, effectiveFrom: rule.effectiveFrom, effectiveTo: rule.effectiveTo },
+    ]);
     return jsonOk({ id: rule.id }, 201);
   } catch (error) {
     return jsonError(error);

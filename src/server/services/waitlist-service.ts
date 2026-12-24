@@ -44,6 +44,26 @@ type MoveResult = { ok: false; error: string } | { ok: true; appointment: Appoin
 
 type EntryWithAppointment = WaitlistEntry & { currentAppointment: Appointment | null };
 
+type AvailabilityRuleDateRange = {
+  dayOfWeek: number;
+  effectiveFrom: Date;
+  effectiveTo: Date | null;
+};
+
+function dateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function dateMatchesRule(date: string, rules: AvailabilityRuleDateRange[]) {
+  const day = new Date(`${date}T00:00:00.000Z`);
+  return rules.some(
+    (rule) =>
+      day.getUTCDay() === rule.dayOfWeek &&
+      date >= dateKey(rule.effectiveFrom) &&
+      (!rule.effectiveTo || date <= dateKey(rule.effectiveTo)),
+  );
+}
+
 export class WaitlistService {
   constructor(
     private readonly db: PrismaClient,
@@ -68,7 +88,7 @@ export class WaitlistService {
     if (!doctor) throw new DomainError("Doctor is not available for this department");
 
     const priority = input.priority ?? "ROUTINE";
-    return this.db.$transaction(async (tx) => {
+    const entry = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${input.doctorId}::uuid FOR UPDATE`;
       const existing = await tx.waitlistEntry.findFirst({
         where: {
@@ -95,6 +115,11 @@ export class WaitlistService {
         },
       });
     });
+    if (entry.status === "WAITING") {
+      if (entry.currentAppointmentId) await this.notifyEarlierRequest(entry);
+      else await this.notifyNext(entry.doctorId, entry.preferredDate);
+    }
+    return this.db.waitlistEntry.findUniqueOrThrow({ where: { id: entry.id } });
   }
 
   /** "Notify me if an earlier appointment becomes available": the patient keeps their booking meanwhile. */
@@ -104,7 +129,7 @@ export class WaitlistService {
       select: { doctorId: true },
     });
     if (!initial) throw new DomainError("Appointment not found", 404);
-    return this.db.$transaction(async (tx) => {
+    const entry = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${initial.doctorId}::uuid FOR UPDATE`;
       const appointment = await tx.appointment.findFirst({
         where: { id: appointmentId, patientId },
@@ -134,6 +159,11 @@ export class WaitlistService {
         },
       });
     });
+    if (entry.status === "WAITING") {
+      if (entry.currentAppointmentId) await this.notifyEarlierRequest(entry);
+      else await this.notifyNext(entry.doctorId, entry.preferredDate);
+    }
+    return this.db.waitlistEntry.findUniqueOrThrow({ where: { id: entry.id } });
   }
 
   async listMine(patientId: string) {
@@ -256,6 +286,75 @@ export class WaitlistService {
       }
       return null;
     });
+  }
+
+  private async notifyEarlierRequest(entry: WaitlistEntry) {
+    const [doctor, appointment] = await Promise.all([
+      this.db.doctor.findUnique({
+        where: { id: entry.doctorId },
+        select: { consultationTimezone: true },
+      }),
+      entry.currentAppointmentId
+        ? this.db.appointment.findUnique({ where: { id: entry.currentAppointmentId }, select: { status: true, startsAt: true } })
+        : null,
+    ]);
+    if (!doctor || !appointment || appointment.status !== "CONFIRMED" || appointment.startsAt <= this.clock()) return;
+
+    const today = formatInTimeZone(this.clock(), doctor.consultationTimezone, "yyyy-MM-dd");
+    const firstDate = dateKey(entry.preferredDate) > today ? dateKey(entry.preferredDate) : today;
+    const lastDate = formatInTimeZone(appointment.startsAt, doctor.consultationTimezone, "yyyy-MM-dd");
+    for (let cursor = new Date(`${firstDate}T00:00:00.000Z`); dateKey(cursor) <= lastDate; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      const date = dateKey(cursor);
+      while (await this.notifyNext(entry.doctorId, new Date(`${date}T00:00:00.000Z`))) {
+        // Continue while unreserved slots and eligible waitlist entries remain for this date.
+      }
+    }
+  }
+
+  /**
+   * Rechecks waiting requests when a recurring schedule becomes available. Standard requests
+   * target their selected date; earlier-time requests can match any newly opened date before
+   * their current appointment.
+   */
+  async notifyForAvailabilityRules(doctorId: string, rules: AvailabilityRuleDateRange[]) {
+    if (!rules.length) return;
+    const [doctor, candidates] = await Promise.all([
+      this.db.doctor.findUnique({
+        where: { id: doctorId },
+        select: { consultationTimezone: true },
+      }),
+      this.db.waitlistEntry.findMany({
+        where: { doctorId, status: "WAITING" },
+        include: { currentAppointment: true },
+      }),
+    ]);
+    if (!doctor) throw new DomainError("Doctor was not found", 404);
+
+    const now = this.clock();
+    const today = formatInTimeZone(now, doctor.consultationTimezone, "yyyy-MM-dd");
+    const affectedDates = new Set<string>();
+    for (const candidate of candidates) {
+      if (!candidate.currentAppointmentId) {
+        const date = dateKey(candidate.preferredDate);
+        if (date >= today && dateMatchesRule(date, rules)) affectedDates.add(date);
+        continue;
+      }
+
+      const current = candidate.currentAppointment;
+      if (!current || current.status !== "CONFIRMED" || current.startsAt <= now) continue;
+      const firstDate = dateKey(candidate.preferredDate) > today ? dateKey(candidate.preferredDate) : today;
+      const lastDate = formatInTimeZone(current.startsAt, doctor.consultationTimezone, "yyyy-MM-dd");
+      for (let cursor = new Date(`${firstDate}T00:00:00.000Z`); dateKey(cursor) <= lastDate; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+        const date = dateKey(cursor);
+        if (dateMatchesRule(date, rules)) affectedDates.add(date);
+      }
+    }
+
+    for (const date of [...affectedDates].sort()) {
+      while (await this.notifyNext(doctorId, new Date(`${date}T00:00:00.000Z`))) {
+        // Continue while unreserved slots and eligible waitlist entries remain for this date.
+      }
+    }
   }
 
   /** Patient accepts the offered slot: re-checks availability and books (or moves their booking) atomically. */
