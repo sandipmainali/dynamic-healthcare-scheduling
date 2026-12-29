@@ -13,6 +13,8 @@ Copy-Item .env.example .env
 
 Do not overwrite an existing environment file. Every template assignment is commented: enable the required names manually and use your own values. Do not copy real secrets into documentation or commits. Next reads .env.local/.env; tooling imports dotenv/config (normally .env). Confirm the application, migration, SQL tools and seed target the intended disposable database.
 
+Prisma 7.10.1 currently pins a vulnerable `mysql2` patch, although this project uses PostgreSQL. `package.json` overrides only Prisma CLI's transitive `mysql2` to patched 3.27.0; retain the override until Prisma publishes a compatible fixed dependency, then reassess it. The CLI remains a development dependency, and `npm audit --omit=dev` should be checked separately from the full development-tool audit.
+
 ## Choose the development database topology
 
 **Local PostgreSQL only:**
@@ -60,6 +62,10 @@ Only names/purposes/conditional requirements are listed; no values are disclosed
 | HOLD_TTL_SECONDS | Hold TTL default 600; BookingService Number reads at module load, not validated through getEnv | booking-service.ts |
 | CASH_PAYMENT_GRACE_MINUTES | Clinic cash reservation deadline after scheduled start; default 30 minutes, validated from 0 to 1440 | env.ts, payment-service.ts |
 | REMINDER_LEAD_MINUTES | Reminder horizon default 60, positive integer in getEnv | env.ts/outbox-service.ts |
+| NO_SHOW_GRACE_MINUTES | Minutes after scheduled appointment end before reception attendance review; default 15, range 0–1440 | env.ts, reception-service.ts |
+| BREVO_API_KEY | Optional server-only Brevo transactional API key; required by the outbox email worker | env.ts, email/brevo.ts |
+| BREVO_SENDER_EMAIL | Verified sender address for Brevo transactional messages | env.ts, email/brevo.ts |
+| BREVO_SENDER_NAME | Sender display name for Brevo transactional messages | env.ts, email/brevo.ts |
 | DEFAULT_TIMEZONE | Env schema default Asia/Kathmandu; no central runtime consumption found beyond parsed value | env.ts |
 | SEED_PASSWORD | Optional demo identity password override; seed has fallback and prints password | seed.ts; do not use production |
 | API_BASE_URL | Optional HTTP smoke target; overrides app URL/default localhost | scripts/api-smoke.ts |
@@ -69,6 +75,12 @@ Only names/purposes/conditional requirements are listed; no values are disclosed
 | NEXT_TELEMETRY_DISABLED | Build/runtime telemetry setting in Dockerfile | Dockerfile |
 
 Feature-specific provider variables are optional in env.ts but required by actual feature code. getEnv is used by reminder enqueue; it is not a comprehensive startup validation layer. Public Next variables are embedded during build; supplying them only after building the image may not configure browser bundles.
+
+### Brevo notification email
+
+The outbox worker uses Brevo's REST API (`/v3/smtp/email`); `BREVO_API_KEY` must be a transactional API key, not an SMTP login/password. Verify the sender address in Brevo and set the three variables above in the server/runtime environment (never prefix them with `NEXT_PUBLIC_`). The API key currently shown as a placeholder in local configuration is not usable. The worker retries provider failures and moves messages to `DEAD_LETTER` after eight attempts; inspect `outbox_messages.last_error` and replay only after correcting the provider/configuration issue. Do not send a test email to production patients; use a controlled test recipient.
+
+The existing scheduled GitHub Actions workflow invokes `expire-waitlist` and `process-outbox` every five minutes on a best-effort basis. Its repository secrets `APP_URL` and `CRON_SECRET` must be configured. This is not a hard latency guarantee; choose a Vercel plan that supports a five-minute Cron schedule or configure `pg_cron`/`pg_net` with the job secret stored in Supabase Vault when stronger scheduling guarantees are required. No Supabase Database Webhook is required for application-originated appointment or waitlist changes because their outbox records are written in the same transaction.
 
 ### Medical document uploads
 

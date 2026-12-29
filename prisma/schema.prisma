@@ -508,36 +508,51 @@ model QueueEntry {
 /// entry is notified, given a short window to confirm, and — on confirmation — an appointment is
 /// created for the freed slot. If it expires or is declined, the next eligible entry is notified.
 model WaitlistEntry {
-  id                     String              @id @default(uuid()) @db.Uuid
-  patientId              String              @map("patient_id") @db.Uuid
-  doctorId               String              @map("doctor_id") @db.Uuid
-  departmentId           String              @map("department_id") @db.Uuid
-  visitType              VisitType           @map("visit_type")
-  priority               AppointmentPriority @default(ROUTINE)
-  preferredDate          DateTime            @map("preferred_date") @db.Date
-  status                 WaitlistStatus      @default(WAITING)
-  priorityScore          Int                 @default(0) @map("priority_score")
-  notifiedAt             DateTime?           @map("notified_at") @db.Timestamptz(6)
-  notifyExpiresAt        DateTime?           @map("notify_expires_at") @db.Timestamptz(6)
-  offeredStartsAt        DateTime?           @map("offered_starts_at") @db.Timestamptz(6)
-  offeredEndsAt          DateTime?           @map("offered_ends_at") @db.Timestamptz(6)
-  resultingAppointmentId String?             @unique @map("resulting_appointment_id") @db.Uuid
+  id                     String                  @id @default(uuid()) @db.Uuid
+  patientId              String                  @map("patient_id") @db.Uuid
+  doctorId               String                  @map("doctor_id") @db.Uuid
+  departmentId           String                  @map("department_id") @db.Uuid
+  visitType              VisitType               @map("visit_type")
+  priority               AppointmentPriority     @default(ROUTINE)
+  preferredDate          DateTime                @map("preferred_date") @db.Date
+  status                 WaitlistStatus          @default(WAITING)
+  priorityScore          Int                     @default(0) @map("priority_score")
+  ignoredOfferCount      Int                     @default(0) @map("ignored_offer_count")
+  notifyAfter            DateTime?               @map("notify_after") @db.Timestamptz(6)
+  notifiedAt             DateTime?               @map("notified_at") @db.Timestamptz(6)
+  notifyExpiresAt        DateTime?               @map("notify_expires_at") @db.Timestamptz(6)
+  offeredStartsAt        DateTime?               @map("offered_starts_at") @db.Timestamptz(6)
+  offeredEndsAt          DateTime?               @map("offered_ends_at") @db.Timestamptz(6)
+  resultingAppointmentId String?                 @unique @map("resulting_appointment_id") @db.Uuid
   /// Set for "earlier appointment" entries: the patient already holds this later booking and only
   /// wants to be moved up. It is kept until an earlier slot is accepted.
-  currentAppointmentId   String?             @map("current_appointment_id") @db.Uuid
-  reason                 String?             @db.VarChar(500)
-  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  currentAppointment     Appointment?        @relation("WaitlistCurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
-  patient                Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doctor                 Doctor              @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  department             Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  currentAppointmentId   String?                 @map("current_appointment_id") @db.Uuid
+  reason                 String?                 @db.VarChar(500)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  currentAppointment     Appointment?            @relation("WaitlistCurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
+  patient                Patient                 @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor                 Doctor                  @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  department             Department              @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  declinedOffers         WaitlistDeclinedOffer[]
 
-  @@index([doctorId, preferredDate, status, priorityScore])
+  @@index([doctorId, preferredDate, status, priorityScore, ignoredOfferCount], map: "waitlist_entries_doctor_date_queue_idx")
   @@index([patientId, status])
   @@index([status, notifyExpiresAt])
   @@index([currentAppointmentId])
   @@map("waitlist_entries")
+}
+
+model WaitlistDeclinedOffer {
+  id              String        @id @default(uuid()) @db.Uuid
+  waitlistEntryId String        @map("waitlist_entry_id") @db.Uuid
+  startsAt        DateTime      @map("starts_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  waitlistEntry   WaitlistEntry @relation(fields: [waitlistEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([waitlistEntryId, startsAt], map: "waitlist_declined_offers_entry_start_key")
+  @@index([waitlistEntryId, createdAt], map: "waitlist_declined_offers_entry_created_idx")
+  @@map("waitlist_declined_offers")
 }
 
 model Payment {
@@ -567,11 +582,13 @@ model Notification {
   status      DeliveryStatus      @default(PENDING)
   readAt      DateTime?           @map("read_at") @db.Timestamptz(6)
   sentAt      DateTime?           @map("sent_at") @db.Timestamptz(6)
+  archivedAt  DateTime?           @map("archived_at") @db.Timestamptz(6)
   createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   outbox      OutboxMessage?
 
   @@index([userId, createdAt])
+  @@index([userId, archivedAt, createdAt], map: "notifications_user_archive_created_idx")
   @@map("notifications")
 }
 

@@ -3,6 +3,7 @@ import { AppointmentStatus, type PrismaClient, VisitType } from "@/src/generated
 import { DomainError } from "@/src/server/errors";
 import { BookingService } from "@/src/server/services/booking-service";
 import { PaymentService } from "@/src/server/services/payment-service";
+import { getEnv } from "@/src/server/env";
 import { fromZonedTime } from "date-fns-tz";
 
 export class ReceptionService {
@@ -19,10 +20,14 @@ export class ReceptionService {
     const nextDate = new Date(parsedDate.getTime() + 24 * 60 * 60_000).toISOString().slice(0, 10);
     const start = fromZonedTime(`${queueDate}T00:00:00`, "Asia/Kathmandu");
     const end = fromZonedTime(`${nextDate}T00:00:00`, "Asia/Kathmandu");
+    const reviewCutoff = new Date(this.clock().getTime() - getEnv().NO_SHOW_GRACE_MINUTES * 60_000);
     return this.db.appointment.findMany({
       where: {
         startsAt: { gte: start, lt: end },
-        status: { in: ["HELD", "PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"] },
+        OR: [
+          { status: { in: ["HELD", "PENDING_PAYMENT", "CHECKED_IN", "IN_CONSULTATION"] } },
+          { status: "CONFIRMED", endsAt: { gt: reviewCutoff } },
+        ],
       },
       include: {
         patient: { select: { givenName: true, familyName: true, medicalRecordNo: true } },
@@ -32,6 +37,84 @@ export class ReceptionService {
         queueEntry: { select: { arrivedAt: true } },
       },
       orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
+    });
+  }
+
+  async listNoShowReviews() {
+    const now = this.clock();
+    const graceMinutes = getEnv().NO_SHOW_GRACE_MINUTES;
+    const reviewCutoff = new Date(now.getTime() - graceMinutes * 60_000);
+    const appointments = await this.db.appointment.findMany({
+      where: {
+        status: "CONFIRMED",
+        checkedInAt: null,
+        endsAt: { lte: reviewCutoff },
+      },
+      include: {
+        patient: { select: { givenName: true, familyName: true, medicalRecordNo: true } },
+        doctor: { include: { user: { select: { displayName: true } } } },
+        department: { select: { name: true } },
+        payments: { orderBy: { createdAt: "desc" } },
+      },
+      orderBy: [{ endsAt: "asc" }, { id: "asc" }],
+    });
+    return { appointments, graceMinutes };
+  }
+
+  async markNoShow(appointmentId: string, actorUserId: string) {
+    const now = this.clock();
+    const reviewCutoff = new Date(now.getTime() - getEnv().NO_SHOW_GRACE_MINUTES * 60_000);
+
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId}::uuid FOR UPDATE`;
+      const appointment = await tx.appointment.findUnique({
+        where: { id: appointmentId },
+        include: { patient: { select: { userId: true } } },
+      });
+      if (!appointment) throw new DomainError("Appointment not found", 404, "NOT_FOUND");
+      if (appointment.status === "NO_SHOW") {
+        return { id: appointment.id, status: appointment.status, alreadyMarked: true };
+      }
+      if (appointment.status !== "CONFIRMED" || appointment.checkedInAt !== null) {
+        throw new DomainError("Only confirmed appointments without a recorded check-in can be marked no-show", 409);
+      }
+      if (appointment.endsAt > reviewCutoff) {
+        throw new DomainError("The appointment grace period has not elapsed", 409);
+      }
+
+      const changed = await tx.appointment.updateMany({
+        where: { id: appointmentId, status: "CONFIRMED", checkedInAt: null, endsAt: { lte: reviewCutoff } },
+        data: { status: AppointmentStatus.NO_SHOW, version: { increment: 1 } },
+      });
+      if (changed.count !== 1) {
+        throw new DomainError("Appointment attendance changed. Refresh and review it again.", 409);
+      }
+
+      await tx.appointmentStatusHistory.create({
+        data: {
+          appointmentId,
+          fromStatus: "CONFIRMED",
+          toStatus: "NO_SHOW",
+          reason: "Reception confirmed patient absence after the attendance review grace period.",
+          actorUserId,
+          actorType: "USER",
+          occurredAt: now,
+        },
+      });
+
+      if (appointment.patient.userId) {
+        await tx.notification.create({
+          data: {
+            userId: appointment.patient.userId,
+            channel: "IN_APP",
+            templateKey: "appointment-no-show",
+            payload: { appointmentId },
+            outbox: { create: { topic: "notification.send", payload: { appointmentId } } },
+          },
+        });
+      }
+
+      return { id: appointment.id, status: AppointmentStatus.NO_SHOW, alreadyMarked: false };
     });
   }
 

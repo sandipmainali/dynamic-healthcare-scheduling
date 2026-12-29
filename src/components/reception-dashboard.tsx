@@ -24,6 +24,11 @@ type ReceptionAppointment = {
 };
 
 type QueueResponse = { date: string; appointments: ReceptionAppointment[] };
+type AttendanceReviewAppointment = Pick<
+  ReceptionAppointment,
+  "id" | "status" | "startsAt" | "reference" | "patientName" | "medicalRecordNo" | "doctorName" | "departmentName" | "paymentStatus"
+> & { endsAt: string };
+type AttendanceReviewResponse = { appointments: AttendanceReviewAppointment[]; graceMinutes: number };
 type CashReceipt = {
   status: string;
   paymentStatus: string;
@@ -45,6 +50,9 @@ function clinicToday() {
 export function ReceptionDashboard() {
   const [date, setDate] = useState(clinicToday);
   const [appointments, setAppointments] = useState<ReceptionAppointment[]>([]);
+  const [attendanceReviews, setAttendanceReviews] = useState<AttendanceReviewAppointment[]>([]);
+  const [attendanceGraceMinutes, setAttendanceGraceMinutes] = useState(15);
+  const [attendanceReviewError, setAttendanceReviewError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
@@ -56,17 +64,30 @@ export function ReceptionDashboard() {
   useEffect(() => {
     let active = true;
     async function loadQueue() {
-      try {
-        const result = await api<QueueResponse>(`/api/v1/reception/queue?date=${encodeURIComponent(date)}`);
-        if (active) {
-          setAppointments(result.appointments);
+      const [queueResult, reviewResult] = await Promise.allSettled([
+        api<QueueResponse>(`/api/v1/reception/queue?date=${encodeURIComponent(date)}`),
+        api<AttendanceReviewResponse>("/api/v1/reception/attendance-review"),
+      ]);
+      if (active) {
+        if (queueResult.status === "fulfilled") {
+          setAppointments(queueResult.value.appointments);
           setError(null);
+        } else {
+          setError(queueResult.reason instanceof Error ? queueResult.reason.message : "Could not load today's appointments.");
         }
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load today's appointments.");
-      } finally {
-        if (active) setLoading(false);
+        if (reviewResult.status === "fulfilled") {
+          setAttendanceReviews(reviewResult.value.appointments);
+          setAttendanceGraceMinutes(reviewResult.value.graceMinutes);
+          setAttendanceReviewError(null);
+        } else {
+          setAttendanceReviewError(
+            reviewResult.reason instanceof Error
+              ? reviewResult.reason.message
+              : "Could not load attendance reviews.",
+          );
+        }
       }
+      if (active) setLoading(false);
     }
 
     void loadQueue();
@@ -129,6 +150,41 @@ export function ReceptionDashboard() {
       setRefreshKey((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Patient check-in failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function recordReviewArrival(appointment: AttendanceReviewAppointment) {
+    setBusyId(appointment.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await api(`/api/v1/appointments/${appointment.id}/check-in`, { method: "POST" });
+      setNotice(`${appointment.patientName} was recorded as arrived. Payment status was not changed.`);
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Patient arrival could not be recorded.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function markNoShow(appointment: AttendanceReviewAppointment) {
+    if (!window.confirm(
+      `Confirm that ${appointment.patientName} did not attend ${appointment.reference}? Verify the check-in, consultation, and cancellation records first. Payment records will not be changed.`,
+    )) {
+      return;
+    }
+    setBusyId(appointment.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await api(`/api/v1/reception/appointments/${appointment.id}/no-show`, { method: "POST" });
+      setNotice(`${appointment.patientName} was marked as a no-show. Payment records were not changed.`);
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The appointment could not be marked as a no-show.");
     } finally {
       setBusyId(null);
     }
@@ -203,12 +259,65 @@ export function ReceptionDashboard() {
       <aside className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
         <h2 className="font-semibold">Arrival guidance</h2>
         <p className="mt-1">
-          Recommend arriving 15-20 minutes before the appointment; allow extra time for a first visit or registration. This is guidance, not a universal clinical rule. Verify identity, collect any due fee, then check in. Do not delay emergency assessment for payment.
+          Recommend arriving 15-20 minutes before the appointment; allow extra time for a first visit or registration. This is guidance, not a universal clinical rule. Verify identity and record arrival separately from payment. Do not delay emergency assessment for payment.
         </p>
       </aside>
 
       {error ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p> : null}
       {notice ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p> : null}
+
+      <section aria-labelledby="attendance-review-heading" className="space-y-3">
+        <div>
+          <h2 id="attendance-review-heading" className="text-lg font-semibold">Attendance review</h2>
+          <p className="text-sm text-slate-600">
+            These confirmed appointments have passed their scheduled end and {attendanceGraceMinutes}-minute grace period without a recorded check-in.
+            Review clinic records before making a final decision.
+          </p>
+        </div>
+        {attendanceReviewError ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{attendanceReviewError}</p> : null}
+        {attendanceReviews.length === 0 ? (
+          <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+            {attendanceReviewError ? "Attendance reviews could not be loaded." : "No appointments are awaiting attendance review."}
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {attendanceReviews.map((appointment) => (
+              <li key={appointment.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-slate-950">{appointment.patientName}</p>
+                    <p className="mt-1 text-sm text-slate-700">{appointment.medicalRecordNo} · {appointment.reference}</p>
+                    <p className="mt-2 text-sm text-slate-800">
+                      Scheduled {formatWhen(appointment.startsAt)} – {formatWhen(appointment.endsAt)}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-700">{appointment.departmentName} · {appointment.doctorName}</p>
+                    <p className="mt-1 text-sm text-slate-700">Payment: {appointment.paymentStatus.toLowerCase()}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status="PENDING_REVIEW" />
+                    <button
+                      type="button"
+                      disabled={busyId === appointment.id}
+                      onClick={() => void recordReviewArrival(appointment)}
+                      className="min-h-11 rounded-lg border border-teal-800 px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60"
+                    >
+                      {busyId === appointment.id ? "Updating..." : "Record arrival"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === appointment.id}
+                      onClick={() => void markNoShow(appointment)}
+                      className="min-h-11 rounded-lg bg-amber-900 px-4 text-sm font-semibold text-white hover:bg-amber-950 disabled:cursor-wait disabled:opacity-60"
+                    >
+                      {busyId === appointment.id ? "Updating..." : "Confirm no-show"}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-labelledby="appointments-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -251,7 +360,7 @@ export function ReceptionDashboard() {
               (appointment.status === "HELD" || appointment.status === "PENDING_PAYMENT") &&
               appointment.paymentProvider === "CASH" &&
               appointment.paymentStatus === "PENDING";
-            const canCheckIn = appointment.status === "CONFIRMED" && appointment.paymentStatus === "PAID";
+            const canCheckIn = appointment.status === "CONFIRMED";
             return (
               <li key={appointment.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -317,7 +426,7 @@ export function ReceptionDashboard() {
                       </span>
                     ) : null}
                     {appointment.status === "CONFIRMED" && appointment.paymentStatus !== "PAID" ? (
-                      <span className="self-center text-sm text-amber-900">Resolve payment before check-in</span>
+                      <span className="self-center text-sm text-amber-900">Payment due; attendance can still be recorded</span>
                     ) : null}
                     {appointment.status === "PENDING_PAYMENT" && appointment.paymentProvider !== "CASH" ? (
                       <span className="self-center text-sm text-amber-900">Online payment pending</span>

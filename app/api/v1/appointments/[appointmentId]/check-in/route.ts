@@ -14,7 +14,6 @@ export async function POST(_request: Request, context: { params: Promise<{ appoi
       await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId}::uuid FOR UPDATE`;
       const appointment = await tx.appointment.findUnique({
         where: { id: appointmentId },
-        include: { payments: { where: { status: "PAID" } } },
       });
       if (!appointment) throw new DomainError("Appointment not found", 404);
       const canManageAllAppointments = staff.roleCodes.some((code) => ["RECEPTIONIST", "ADMIN", "SUPERADMIN"].includes(code));
@@ -23,10 +22,6 @@ export async function POST(_request: Request, context: { params: Promise<{ appoi
       }
       if (appointment.status === "CHECKED_IN") return appointment;
       if (appointment.status !== "CONFIRMED") throw new DomainError("Only confirmed appointments can check in");
-      const paidMinor = appointment.payments.reduce((sum, payment) => sum + payment.amountMinor, 0);
-      if (paidMinor < appointment.consultationFeeMinor) {
-        throw new DomainError("Record the appointment payment before check-in.", 409, "PAYMENT_REQUIRED");
-      }
 
       const checkedInAt = new Date();
       const checkedIn = await tx.appointment.update({

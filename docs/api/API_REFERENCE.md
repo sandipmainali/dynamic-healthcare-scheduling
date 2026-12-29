@@ -91,14 +91,19 @@ Rows describe guard/validation evidence in the exported method and its local/sha
 | GET | /api/v1/me | Own account/roles/profile read or patient update | Supabase session | User ACTIVE or INVITED; NO staff MFA | Path/query/file checks in source; no body schema | [source](../../app/api/v1/me/route.ts) |
 | PATCH | /api/v1/me | Own account/roles/profile read or patient update | Supabase session | active User (INVITED allowed where stated); NO staff MFA | patientProfileSchema | [source](../../app/api/v1/me/route.ts) |
 | POST | /api/v1/notifications/[notificationId]/read | Mark one own message read | Supabase session | active User (INVITED allowed where stated); NO staff MFA | Path/query/file checks in source; no body schema | [source](../../app/api/v1/notifications/[notificationId]/read/route.ts) |
+| POST | /api/v1/notifications/[notificationId]/archive | Archive one own notification without deleting it | Supabase session | active User; owner-scoped | UUID path parameter | [source](../../app/api/v1/notifications/[notificationId]/archive/route.ts) |
+| POST | /api/v1/notifications/[notificationId]/restore | Restore one own archived notification | Supabase session | active User; owner-scoped | UUID path parameter | [source](../../app/api/v1/notifications/[notificationId]/restore/route.ts) |
+| POST | /api/v1/notifications/archive-read | Archive all own read inbox notifications | Supabase session | active User; owner-scoped | No body | [source](../../app/api/v1/notifications/archive-read/route.ts) |
 | POST | /api/v1/notifications/read-all | Mark all own messages read | Supabase session | active User (INVITED allowed where stated); NO staff MFA | Path/query/file checks in source; no body schema | [source](../../app/api/v1/notifications/read-all/route.ts) |
-| GET | /api/v1/notifications | Own messages or summary | Supabase session | active User (INVITED allowed where stated); NO staff MFA | Path/query/file checks in source; no body schema | [source](../../app/api/v1/notifications/route.ts) |
+| GET | /api/v1/notifications | Own inbox/archived cursor page or active inbox summary | Supabase session | active User (INVITED allowed where stated); NO staff MFA | `folder=inbox|archived`, optional UUID cursor; summary mode | [source](../../app/api/v1/notifications/route.ts) |
 | POST | /api/v1/payments/checkout | Create priced Stripe/eSewa/cash payment attempt | Supabase session | verified patient; own patient scope | checkoutSchema | [source](../../app/api/v1/payments/checkout/route.ts) |
 | POST | /api/v1/payments/stripe/sync | Verify own latest card attempt server-to-server | Supabase session | verified patient; own patient scope | bodySchema | [source](../../app/api/v1/payments/stripe/sync/route.ts) |
 | POST | /api/v1/payments/webhooks/esewa | eSewa signed/status-verified callback or browser redirect | eSewa signature/status (with known gaps) | provider transaction binding incomplete | Raw JSON/type assertion; explicit checks only | [source](../../app/api/v1/payments/webhooks/esewa/route.ts) |
 | GET | /api/v1/payments/webhooks/esewa | eSewa signed/status-verified callback or browser redirect | eSewa signature/status (with known gaps) | provider transaction binding incomplete | Path/query/file checks in source; no body schema | [source](../../app/api/v1/payments/webhooks/esewa/route.ts) |
 | POST | /api/v1/payments/webhooks/stripe | Signed Stripe event settlement | Stripe signature | provider event verification | Path/query/file checks in source; no body schema | [source](../../app/api/v1/payments/webhooks/stripe/route.ts) |
 | POST | /api/v1/reception/cash | Record staff cash collection | Supabase session | [RECEPTIONIST, ADMIN, SUPERADMIN]; staff MFA; per-target restrictions vary | cashConfirmSchema | [source](../../app/api/v1/reception/cash/route.ts) |
+| GET | /api/v1/reception/attendance-review | List confirmed appointments past their end-time grace period with no recorded check-in | Supabase session | [RECEPTIONIST, ADMIN, SUPERADMIN]; staff MFA | Path/query/file checks in source; no body schema | [source](../../app/api/v1/reception/attendance-review/route.ts) |
+| POST | /api/v1/reception/appointments/[appointmentId]/no-show | Confirm no-show after manual attendance review | Supabase session | [RECEPTIONIST, ADMIN, SUPERADMIN]; staff MFA | UUID path parameter | [source](../../app/api/v1/reception/appointments/[appointmentId]/no-show/route.ts) |
 | GET | /api/v1/reception/queue | Read dated queue | Supabase session | [RECEPTIONIST, ADMIN, SUPERADMIN]; staff MFA; per-target restrictions vary | Path/query/file checks in source; no body schema | [source](../../app/api/v1/reception/queue/route.ts) |
 | POST | /api/v1/reception/walk-in | Register patient/visit and immediately settle cash | Supabase session | [RECEPTIONIST, ADMIN, SUPERADMIN]; staff MFA; per-target restrictions vary | walkInSchema | [source](../../app/api/v1/reception/walk-in/route.ts) |
 | GET | /api/v1/recommendations | Earliest slot suggestions across clinicians | None | public discovery/readiness | Path/query/file checks in source; no body schema | [source](../../app/api/v1/recommendations/route.ts) |
@@ -301,9 +306,9 @@ These are source summaries, not a promise that the workflow succeeds in a deploy
 
 ### GET /notifications
 
-**Request:** Optional truthy summary.
+**Request:** `folder=inbox|archived` and optional UUID `cursor`; optional truthy `summary` returns the bell summary.
 
-**Response/limitations:** Default notifications<=50; summary unreadCount/items<=5. Read endpoints return id/readAt or updated count.
+**Response/limitations:** Folder pages return up to 50 notifications and `nextCursor`; summary unreadCount/items<=5 and excludes archived rows. Archive/restore endpoints are owner-scoped. Bulk archive moves all read inbox notifications to Archived; it does not delete records.
 
 ### GET/POST /jobs/*
 
