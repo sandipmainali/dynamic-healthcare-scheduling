@@ -20,6 +20,7 @@ export const API_RATE_LIMITS = {
   recommendations: { key: "doctor-recommendations", limit: 20 },
   appointmentBooking: { key: "appointment-booking", limit: 5 },
   paymentCheckout: { key: "payment-checkout", limit: 5 },
+  waitlist: { key: "waitlist", limit: 30 },
 } satisfies Record<string, RateLimitPolicy>;
 
 const localDenials = new Map<string, number>();

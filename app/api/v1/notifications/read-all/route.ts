@@ -7,7 +7,10 @@ export const runtime = "nodejs";
 export async function POST() {
   try {
     const ctx = await requireUserContext();
-    const result = await prisma.notification.updateMany({ where: { userId: ctx.user.id, readAt: null }, data: { readAt: new Date() } });
+    const result = await prisma.notification.updateMany({
+      where: { userId: ctx.user.id, archivedAt: null, readAt: null },
+      data: { readAt: new Date() },
+    });
     return jsonOk({ updated: result.count });
   } catch (error) {
     return jsonError(error);

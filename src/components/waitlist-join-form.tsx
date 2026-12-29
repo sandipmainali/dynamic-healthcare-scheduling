@@ -53,6 +53,9 @@ export function WaitlistJoinForm({ doctorId, departmentId, visitType, defaultDat
       <p className="mt-1 text-sm text-amber-800">
         No appointments are currently available on this doctor&apos;s calendar for the dates shown. Join for a preferred date and we&apos;ll notify you if a time opens.
       </p>
+      <p className="mt-2 text-sm text-amber-800">
+        You can have up to three active requests, with only one request per doctor and date.
+      </p>
       <p className="mt-2 text-sm text-amber-900">
         A waiting list is not for urgent or emergency symptoms. If symptoms are severe or getting worse, seek emergency care now.
       </p>

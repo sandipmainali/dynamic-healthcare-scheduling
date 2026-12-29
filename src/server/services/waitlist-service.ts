@@ -1,17 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { formatInTimeZone } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { Appointment, AppointmentPriority, Prisma, PrismaClient, VisitType, WaitlistEntry } from "@/src/generated/prisma/client";
-import { DomainError } from "@/src/server/errors";
+import { ApiError, DomainError } from "@/src/server/errors";
 import { AvailabilityService, type AvailableSlot } from "@/src/server/services/availability-service";
 import { BookingService, isExclusionConstraintViolation } from "@/src/server/services/booking-service";
 import { pickEarlierSlot } from "@/src/server/lib/earlier-slot";
 import { isPatientProfileComplete } from "@/src/server/lib/patient-profile";
 import { priorityScore } from "@/src/server/services/duration-estimator";
+import { localDayRangeInTimeZone } from "@/src/server/lib/wall-time";
 
 const NOTIFY_WINDOW_MINUTES = 30;
 /** Moving up an existing booking is time-critical (the slot is usually hours away), so the hold is shorter. */
 const EARLIER_NOTIFY_WINDOW_MINUTES = 10;
+const EARLIER_DECLINE_COOLDOWN_HOURS = 24;
+const MINIMUM_SAME_DAY_EARLIER_MINUTES = 60;
 const EARLIER_ELIGIBLE_STATUSES = ["CONFIRMED"] as const;
+const ACTIVE_WAITLIST_STATUSES = ["WAITING", "NOTIFIED"] as const;
+const ACTIVE_APPOINTMENT_STATUSES = ["HELD", "PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN", "IN_CONSULTATION"] as const;
+const MAX_ACTIVE_ENTRIES_PER_PATIENT = 3;
 
 const PRIORITY_WEIGHT: Record<AppointmentPriority, number> = { EMERGENCY: 3, URGENT: 2, ROUTINE: 1 };
 /** Visit-type ordering requested by the clinic: new consultations, then follow-ups, then routine checkups. */
@@ -42,7 +48,10 @@ export type JoinWaitlistInput = {
 
 type MoveResult = { ok: false; error: string } | { ok: true; appointment: Appointment; vacatedDate: string };
 
-type EntryWithAppointment = WaitlistEntry & { currentAppointment: Appointment | null };
+type EntryWithAppointment = WaitlistEntry & {
+  currentAppointment: Appointment | null;
+  declinedOffers: { startsAt: Date }[];
+};
 
 type AvailabilityRuleDateRange = {
   dayOfWeek: number;
@@ -64,6 +73,37 @@ function dateMatchesRule(date: string, rules: AvailabilityRuleDateRange[]) {
   );
 }
 
+function dateRangeForLocalDate(localDate: string, timeZone: string) {
+  const localMidday = fromZonedTime(`${localDate}T12:00:00`, timeZone);
+  return localDayRangeInTimeZone(localMidday, timeZone);
+}
+
+function isMeaningfullyEarlier(slot: Date, current: Date, timeZone: string) {
+  const slotDate = formatInTimeZone(slot, timeZone, "yyyy-MM-dd");
+  const currentDate = formatInTimeZone(current, timeZone, "yyyy-MM-dd");
+  return slotDate < currentDate || current.getTime() - slot.getTime() >= MINIMUM_SAME_DAY_EARLIER_MINUTES * 60_000;
+}
+
+function activeSameDayAppointmentWhere(
+  patientId: string,
+  doctorId: string,
+  start: Date,
+  end: Date,
+  now: Date,
+): Prisma.AppointmentWhereInput {
+  return {
+    patientId,
+    doctorId,
+    status: { in: [...ACTIVE_APPOINTMENT_STATUSES] },
+    startsAt: { gte: start, lt: end },
+    OR: [
+      { status: { notIn: ["HELD", "PENDING_PAYMENT"] } },
+      { holdExpiresAt: null },
+      { holdExpiresAt: { gt: now } },
+    ],
+  };
+}
+
 export class WaitlistService {
   constructor(
     private readonly db: PrismaClient,
@@ -82,25 +122,73 @@ export class WaitlistService {
     if (preferredDate.getTime() < new Date(this.clock().toISOString().slice(0, 10)).getTime()) {
       throw new DomainError("preferredDate must not be in the past");
     }
-    const doctor = await this.db.doctor.findFirst({
-      where: { id: input.doctorId, active: true, departments: { some: { departmentId: input.departmentId } } },
-    });
-    if (!doctor) throw new DomainError("Doctor is not available for this department");
 
     const priority = input.priority ?? "ROUTINE";
     const entry = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM patients WHERE id = ${input.patientId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${input.doctorId}::uuid FOR UPDATE`;
-      const existing = await tx.waitlistEntry.findFirst({
+      const doctor = await tx.doctor.findFirst({
+        where: { id: input.doctorId, active: true, departments: { some: { departmentId: input.departmentId } } },
+      });
+      if (!doctor) throw new DomainError("Doctor is not available for this department");
+
+      const { start, end } = dateRangeForLocalDate(input.preferredDate, doctor.consultationTimezone);
+      const sameDayAppointment = await tx.appointment.findFirst({
+        where: activeSameDayAppointmentWhere(input.patientId, input.doctorId, start, end, this.clock()),
+        select: { id: true },
+      });
+      if (sameDayAppointment) {
+        throw new DomainError("You already have an active appointment with this doctor on that date.", 409, "DUPLICATE_SAME_DAY_BOOKING");
+      }
+
+      const sameRequest = await tx.waitlistEntry.findFirst({
         where: {
           patientId: input.patientId,
           doctorId: input.doctorId,
           preferredDate,
           visitType: input.visitType,
           currentAppointmentId: null,
-          status: { in: ["WAITING", "NOTIFIED"] },
+          status: { in: [...ACTIVE_WAITLIST_STATUSES] },
         },
       });
-      if (existing) return existing;
+      if (sameRequest) return sameRequest;
+
+      const activeForDoctorDate = await tx.waitlistEntry.findFirst({
+        where: {
+          patientId: input.patientId,
+          doctorId: input.doctorId,
+          preferredDate,
+          status: { in: [...ACTIVE_WAITLIST_STATUSES] },
+        },
+        select: { id: true },
+      });
+      if (activeForDoctorDate) {
+        throw new DomainError(
+          "You already have an active waiting-list request for this doctor and date.",
+          409,
+          "WAITLIST_DUPLICATE",
+        );
+      }
+
+      const activeCount = await tx.waitlistEntry.count({
+        where: { patientId: input.patientId, status: { in: [...ACTIVE_WAITLIST_STATUSES] } },
+      });
+      if (activeCount >= MAX_ACTIVE_ENTRIES_PER_PATIENT) {
+        throw new DomainError(
+          `You can have up to ${MAX_ACTIVE_ENTRIES_PER_PATIENT} active waiting-list requests. Cancel one before joining another.`,
+          409,
+          "WAITLIST_LIMIT_REACHED",
+        );
+      }
+
+      const availableSlots = await this.availability(tx).listSlots(input.doctorId, input.preferredDate, input.visitType);
+      if (availableSlots.length > 0) {
+        throw new DomainError(
+          "Appointments are available for this date. Please book directly instead of joining the waiting list.",
+          409,
+          "WAITLIST_SLOTS_AVAILABLE",
+        );
+      }
 
       return tx.waitlistEntry.create({
         data: {
@@ -130,6 +218,7 @@ export class WaitlistService {
     });
     if (!initial) throw new DomainError("Appointment not found", 404);
     const entry = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM patients WHERE id = ${patientId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${initial.doctorId}::uuid FOR UPDATE`;
       const appointment = await tx.appointment.findFirst({
         where: { id: appointmentId, patientId },
@@ -145,6 +234,34 @@ export class WaitlistService {
       if (existing) return existing;
 
       const today = formatInTimeZone(this.clock(), appointment.doctor.consultationTimezone, "yyyy-MM-dd");
+      const preferredDate = new Date(`${today}T00:00:00.000Z`);
+      const activeForDoctorDate = await tx.waitlistEntry.findFirst({
+        where: {
+          patientId,
+          doctorId: appointment.doctorId,
+          preferredDate,
+          status: { in: [...ACTIVE_WAITLIST_STATUSES] },
+        },
+        select: { id: true },
+      });
+      if (activeForDoctorDate) {
+        throw new DomainError(
+          "You already have an active waiting-list request for this doctor and date.",
+          409,
+          "WAITLIST_DUPLICATE",
+        );
+      }
+      const activeCount = await tx.waitlistEntry.count({
+        where: { patientId, status: { in: [...ACTIVE_WAITLIST_STATUSES] } },
+      });
+      if (activeCount >= MAX_ACTIVE_ENTRIES_PER_PATIENT) {
+        throw new DomainError(
+          `You can have up to ${MAX_ACTIVE_ENTRIES_PER_PATIENT} active waiting-list requests. Cancel one before joining another.`,
+          409,
+          "WAITLIST_LIMIT_REACHED",
+        );
+      }
+
       return tx.waitlistEntry.create({
         data: {
           patientId: appointment.patientId,
@@ -152,7 +269,7 @@ export class WaitlistService {
           departmentId: appointment.departmentId,
           visitType: appointment.visitType,
           priority: appointment.priority,
-          preferredDate: new Date(`${today}T00:00:00.000Z`),
+          preferredDate,
           currentAppointmentId: appointment.id,
           reason: "Earlier appointment requested",
           priorityScore: computePriorityScore(appointment.priority, appointment.visitType),
@@ -216,6 +333,13 @@ export class WaitlistService {
     return new Date(`${localDate}T00:00:00.000Z`);
   }
 
+  private async releaseOfferAndPromote(entry: WaitlistEntry) {
+    const released = await this.release(entry, "EXPIRED");
+    if (!released) return false;
+    await this.notifyNext(entry.doctorId, await this.dateForOffer(entry));
+    return true;
+  }
+
   /**
    * Finds the top eligible waitlisted patient for a doctor/date (highest priority, then FIFO),
    * confirms a slot is genuinely open, and notifies them with a time-boxed confirmation window.
@@ -227,17 +351,25 @@ export class WaitlistService {
     const localDate = preferredDate.toISOString().slice(0, 10);
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${doctorId}::uuid FOR UPDATE`;
+      const doctor = await tx.doctor.findUnique({
+        where: { id: doctorId },
+        select: { consultationTimezone: true },
+      });
+      if (!doctor) throw new DomainError("Doctor was not found", 404);
+      const now = this.clock();
       const candidates: EntryWithAppointment[] = await tx.waitlistEntry.findMany({
         where: {
           doctorId,
           status: "WAITING",
-          OR: [{ preferredDate, currentAppointmentId: null }, { preferredDate: { lte: preferredDate }, currentAppointmentId: { not: null } }],
+          AND: [
+            { OR: [{ notifyAfter: null }, { notifyAfter: { lte: now } }] },
+            { OR: [{ preferredDate, currentAppointmentId: null }, { preferredDate: { lte: preferredDate }, currentAppointmentId: { not: null } }] },
+          ],
         },
-        include: { currentAppointment: true },
-        orderBy: [{ priorityScore: "desc" }, { createdAt: "asc" }],
+        include: { currentAppointment: true, declinedOffers: { select: { startsAt: true } } },
+        orderBy: [{ priorityScore: "desc" }, { ignoredOfferCount: "asc" }, { createdAt: "asc" }],
       });
       const availability = this.availability(tx);
-      const now = this.clock();
       for (const candidate of candidates) {
         const patient = await tx.patient.findUnique({
           where: { id: candidate.patientId },
@@ -248,10 +380,29 @@ export class WaitlistService {
         });
         const current = candidate.currentAppointment;
         const earlier = candidate.currentAppointmentId !== null;
-        let slot: AvailableSlot | null = slots[0] ?? null;
+        if (!earlier) {
+          const { start, end } = dateRangeForLocalDate(localDate, doctor.consultationTimezone);
+          const sameDayAppointment = await tx.appointment.findFirst({
+            where: activeSameDayAppointmentWhere(candidate.patientId, doctorId, start, end, now),
+            select: { id: true },
+          });
+          if (sameDayAppointment) {
+            await tx.waitlistEntry.updateMany({
+              where: { id: candidate.id, status: "WAITING" },
+              data: { status: "CANCELLED" },
+            });
+            continue;
+          }
+        }
+        const previouslyDeclined = new Set((candidate.declinedOffers ?? []).map((offer) => offer.startsAt.getTime()));
+        const eligibleSlots = slots.filter((slot) => !previouslyDeclined.has(slot.startsAt.getTime()));
+        let slot: AvailableSlot | null = eligibleSlots[0] ?? null;
         if (earlier) {
           if (!current || current.status !== "CONFIRMED") continue;
-          slot = pickEarlierSlot(slots, { currentStartsAt: current.startsAt, now, skipStartsAt: candidate.offeredStartsAt });
+          const meaningfullyEarlierSlots = eligibleSlots.filter((availableSlot) =>
+            isMeaningfullyEarlier(availableSlot.startsAt, current.startsAt, doctor.consultationTimezone),
+          );
+          slot = pickEarlierSlot(meaningfullyEarlierSlots, { currentStartsAt: current.startsAt, now });
         }
         if (!slot) continue;
         const notifyExpiresAt = new Date(now.getTime() + (earlier ? EARLIER_NOTIFY_WINDOW_MINUTES : NOTIFY_WINDOW_MINUTES) * 60_000);
@@ -357,12 +508,26 @@ export class WaitlistService {
     }
   }
 
+  /** Rechecks each local date affected when removing a one-off block opens appointment time. */
+  async notifyForOpenPeriod(doctorId: string, startsAt: Date, endsAt: Date) {
+    if (endsAt <= startsAt) throw new DomainError("Open period end must be after its start");
+    const doctor = await this.db.doctor.findUnique({
+      where: { id: doctorId },
+      select: { consultationTimezone: true },
+    });
+    if (!doctor) throw new DomainError("Doctor was not found", 404);
+
+    const firstDate = formatInTimeZone(startsAt, doctor.consultationTimezone, "yyyy-MM-dd");
+    const lastDate = formatInTimeZone(new Date(endsAt.getTime() - 1), doctor.consultationTimezone, "yyyy-MM-dd");
+    for (let cursor = new Date(`${firstDate}T00:00:00.000Z`); dateKey(cursor) <= lastDate; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      while (await this.notifyNext(doctorId, new Date(`${dateKey(cursor)}T00:00:00.000Z`))) {
+        // Continue while unreserved slots and eligible waitlist entries remain for this date.
+      }
+    }
+  }
+
   /** Patient accepts the offered slot: re-checks availability and books (or moves their booking) atomically. */
   async confirm(waitlistId: string, patientId: string, actorUserId?: string) {
-    const patientProfile = await this.db.patient.findUnique({ where: { id: patientId } });
-    if (!patientProfile || !isPatientProfileComplete(patientProfile)) {
-      throw new DomainError("Complete your name, date of birth, and phone number before booking.", 409, "PATIENT_PROFILE_INCOMPLETE");
-    }
     const entry = await this.db.waitlistEntry.findFirst({ where: { id: waitlistId, patientId } });
     if (!entry) throw new DomainError("Waitlist entry not found", 404);
     if (entry.status !== "NOTIFIED") throw new DomainError("This waitlist offer is no longer active");
@@ -378,6 +543,12 @@ export class WaitlistService {
     }
     if (entry.currentAppointmentId) return this.confirmEarlier(entry, actorUserId);
 
+    const patientProfile = await this.db.patient.findUnique({ where: { id: patientId } });
+    if (!patientProfile || !isPatientProfileComplete(patientProfile)) {
+      await this.releaseOfferAndPromote(entry);
+      throw new DomainError("Complete your name, date of birth, and phone number before booking.", 409, "PATIENT_PROFILE_INCOMPLETE");
+    }
+
     const localDate = entry.preferredDate.toISOString().slice(0, 10);
     const slots = await this.availability().listSlots(entry.doctorId, localDate, entry.visitType, {
       ignoreOfferForEntryId: entry.id,
@@ -385,25 +556,28 @@ export class WaitlistService {
     });
     const slot = slots.find((row) => row.startsAt.getTime() === entry.offeredStartsAt?.getTime()) ?? slots[0];
     if (!slot) {
-      const released = await this.release(entry, "EXPIRED");
-      if (released) await this.notifyNext(entry.doctorId, await this.dateForOffer(entry));
+      await this.releaseOfferAndPromote(entry);
       throw new DomainError("That slot is no longer available. Join the waiting list again if you still need an appointment.", 409);
     }
 
     const booking = new BookingService(this.db, this.clock);
-    const appointment = await booking.create({
-      requestId: randomUUID(),
-      patientId: entry.patientId,
-      doctorId: entry.doctorId,
-      departmentId: entry.departmentId,
-      startsAt: slot.startsAt,
-      visitType: entry.visitType,
-      priority: entry.priority,
-      reason: entry.reason ?? "Booked from waiting list",
-      actorUserId,
-      waitlistEntryId: entry.id,
-    });
-    return appointment;
+    try {
+      return await booking.create({
+        requestId: randomUUID(),
+        patientId: entry.patientId,
+        doctorId: entry.doctorId,
+        departmentId: entry.departmentId,
+        startsAt: slot.startsAt,
+        visitType: entry.visitType,
+        priority: entry.priority,
+        reason: entry.reason ?? "Booked from waiting list",
+        actorUserId,
+        waitlistEntryId: entry.id,
+      });
+    } catch (error) {
+      if (error instanceof ApiError) await this.releaseOfferAndPromote(entry);
+      throw error;
+    }
   }
 
   /**
@@ -541,6 +715,7 @@ export class WaitlistService {
   private async release(entry: WaitlistEntry, terminal: "EXPIRED" | "DECLINED") {
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM doctors WHERE id = ${entry.doctorId}::uuid FOR UPDATE`;
+      const now = this.clock();
       const changed = await tx.waitlistEntry.updateMany({
         where: {
           id: entry.id,
@@ -548,9 +723,25 @@ export class WaitlistService {
           offeredStartsAt: entry.offeredStartsAt,
           notifyExpiresAt: entry.notifyExpiresAt,
         },
-        data: entry.currentAppointmentId ? { status: "WAITING", notifyExpiresAt: null } : { status: terminal },
+        data: entry.currentAppointmentId
+          ? terminal === "DECLINED"
+            ? {
+                status: "WAITING",
+                notifyExpiresAt: null,
+                notifyAfter: new Date(now.getTime() + EARLIER_DECLINE_COOLDOWN_HOURS * 60 * 60_000),
+              }
+            : { status: "WAITING", notifyExpiresAt: null, ignoredOfferCount: { increment: 1 }, notifyAfter: null }
+          : { status: terminal, notifyAfter: null },
       });
-      return changed.count === 1 ? tx.waitlistEntry.findUniqueOrThrow({ where: { id: entry.id } }) : null;
+      if (changed.count !== 1) return null;
+      if (terminal === "DECLINED" && entry.offeredStartsAt) {
+        await tx.waitlistDeclinedOffer.upsert({
+          where: { waitlistEntryId_startsAt: { waitlistEntryId: entry.id, startsAt: entry.offeredStartsAt } },
+          create: { waitlistEntryId: entry.id, startsAt: entry.offeredStartsAt },
+          update: {},
+        });
+      }
+      return tx.waitlistEntry.findUniqueOrThrow({ where: { id: entry.id } });
     });
   }
 

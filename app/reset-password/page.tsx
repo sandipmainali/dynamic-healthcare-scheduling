@@ -36,29 +36,21 @@ export default function ResetPasswordPage() {
         }
         return;
       }
-      const params = new URLSearchParams(window.location.hash.slice(1));
-      const accessToken = params.get("access_token");
-      const refreshToken = params.get("refresh_token");
-      if (accessToken && refreshToken) {
-        const { error: sessionError } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-        if (sessionError) {
-          if (!cancelled) setError("This recovery link is invalid or has expired. Request a new link.");
-          setReady(false);
-          return;
-        }
-        window.history.replaceState({}, document.title, window.location.pathname);
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) {
+        if (!cancelled) setError("This recovery link is invalid or has expired. Request a new link.");
+        setReady(false);
+        return;
       }
-      const { data: { session } } = await supabase.auth.getSession();
       if (!cancelled) {
         setReady(Boolean(session));
         if (!session) setError("Open the password reset link from your email, or request a new link.");
         if (session) {
           const factors = await supabase.auth.mfa.listFactors();
+          if (cancelled) return;
           const verifiedFactor = factors.data?.totp.find((factor) => factor.status === "verified");
           const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (cancelled) return;
           if (verifiedFactor && assurance.data?.currentLevel !== "aal2") {
             setFactorId(verifiedFactor.id);
             setRequiresMfa(true);
@@ -113,7 +105,7 @@ export default function ResetPasswordPage() {
     <main className="mx-auto max-w-md px-6 py-16">
       <h1 className="text-2xl font-semibold">Choose a new password</h1>
       <form onSubmit={submit} className="mt-6 space-y-4">
-        <p role="status" className="text-sm text-slate-600">{!ready ? "Validating your recovery link..." : requiresMfa ? "Verify your authenticator code before changing your password." : "Choose a new password for your account."}</p>
+        {!error ? <p role="status" className="text-sm text-slate-600">{!ready ? "Validating your recovery link..." : requiresMfa ? "Verify your authenticator code before changing your password." : "Choose a new password for your account."}</p> : null}
         {requiresMfa ? <div className="space-y-3"><label className="block text-sm font-medium">Authenticator code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ""))} className="mt-1 w-full rounded-lg border px-3 py-2" /></label><button type="button" onClick={() => void verifyMfa()} disabled={pending || mfaCode.length !== 6} className="w-full rounded-lg border border-teal-800 px-4 py-2 text-teal-800 disabled:opacity-60">Verify MFA</button></div> : null}
         <input type="password" minLength={12} required disabled={!ready || requiresMfa || (!mfaVerified && factorId !== null)} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="New password" className="w-full rounded-lg border px-3 py-2" />
         <input type="password" minLength={12} required disabled={!ready || requiresMfa || (!mfaVerified && factorId !== null)} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="Confirm password" className="w-full rounded-lg border px-3 py-2" />

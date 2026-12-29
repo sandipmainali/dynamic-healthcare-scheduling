@@ -11,6 +11,7 @@ type WaitlistEntry = {
   preferredDate: string;
   offeredStartsAt: string | null;
   notifyExpiresAt: string | null;
+  notifyAfter: string | null;
   currentAppointmentId: string | null;
   currentStartsAt: string | null;
   doctorName: string | null;
@@ -53,6 +54,7 @@ export function WaitlistPanel() {
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? "Unable to load waiting list");
     setEntries(body.entries);
+    setNow(Date.now());
     setMessage("");
   }
 
@@ -78,7 +80,10 @@ export function WaitlistPanel() {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? "Unable to refresh waiting list");
         if (!Array.isArray(body.entries)) throw new Error("The waiting-list response was invalid.");
-        if (active) setEntries(body.entries);
+        if (active) {
+          setEntries(body.entries);
+          setNow(Date.now());
+        }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "Unable to refresh waiting list");
       }
@@ -156,7 +161,11 @@ export function WaitlistPanel() {
                     </div>
                   )}
                   {earlier && entry.status === "WAITING" ? (
-                    <div className="text-sm text-slate-600">We&apos;ll notify you if an earlier time opens. Nothing changes unless you accept.</div>
+                    <div className="text-sm text-slate-600">
+                      {entry.notifyAfter && new Date(entry.notifyAfter).getTime() > now
+                        ? "Notifications are paused for 24 hours after your choice. Your current appointment is unchanged."
+                        : "We'll notify you if a meaningfully earlier time opens. Nothing changes unless you accept."}
+                    </div>
                   ) : null}
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[entry.status]}`}>
