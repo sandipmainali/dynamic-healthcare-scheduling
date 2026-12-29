@@ -2,22 +2,23 @@
 
 ## Project summary
 
-I built this project to make outpatient appointment scheduling easier to coordinate across patients, doctors, reception staff, and clinic administrators. The application supports doctor discovery, appointment holds, payments, clinic schedules, waitlists, consultation records, document access, and staff administration.
+This project is a web app for managing outpatient appointments. Patients can find doctors, book or cancel appointments, and join a waitlist. Doctors and clinic staff can manage schedules, queues, and visit records. The app also includes payment options, notifications, and medical document access.
 
-The scheduling logic uses configured rules and a deterministic duration heuristic. It does not train or call a machine-learning model, and the project has no measured evidence that its duration estimates improve scheduling outcomes. For that reason, I describe the system as **dynamic healthcare scheduling**, not predictive scheduling.
+Appointment times are calculated from clinic and doctor settings using fixed rules. The app does not use machine learning to predict appointment length or demand.
 
-This is an academic and development project. The repository contains application code and operational integrations, but it is not evidence of a clinically validated or production-approved healthcare service. I would not use it with real patient data until the outstanding authorization, payment, operational, and recovery controls described in the [current project review](docs/PROJECT_STATUS_REPORT.md) have been verified.
+This is an academic and development project. Some features still need more testing and operational checks before they are ready for real patient use. See the [project review](docs/PROJECT_STATUS_REPORT.md) for current limits.
 
 ## What the application supports
 
-- Patient registration, profile completion, doctor discovery, appointment booking, and cancellation.
-- Doctor availability, schedule blocks, visit duration settings, appointment queues, and consultation notes.
-- Temporary booking holds, payment paths for Stripe, eSewa, and clinic cash, and payment records.
-- Waitlist offers and requests for earlier appointments.
-- Private medical-document storage and role-scoped access paths.
-- Invitations and administration for doctors and clinic staff.
+- Patients can create an account, find doctors, book or cancel appointments, and request an earlier appointment through the waitlist.
+- Doctors can set availability and schedule blocks, manage their queues, and write consultation notes.
+- Reception staff can manage appointments, check patients in, and record attendance outcomes.
+- The app can place temporary booking holds and record Stripe, eSewa, and cash payment activity.
+- Users can receive in-app notifications. The server can send transactional email when Brevo is configured.
+- Medical documents are stored privately and access is checked by user role and appointment relationship.
+- Administrators can invite and manage clinic staff.
 
-The presence of a workflow in the source does not by itself establish that it has passed end-to-end testing or is ready for operational use. The project review records the scope and evidence limits.
+These are features in the project code. Their testing and deployment status varies; see the [project review](docs/PROJECT_STATUS_REPORT.md) for details.
 
 ## Technology
 
